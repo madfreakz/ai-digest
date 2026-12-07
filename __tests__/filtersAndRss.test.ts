@@ -52,6 +52,21 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     });
     assert.equal(verdict.excluded, false);
   });
+
+  test("Kernel the agent-browser company is tracked, but 'Linux kernel' is not", () => {
+    const linux = isExcludedContent({
+      title: "Linux kernel flaw exploited in ransomware campaign",
+      source: "example.com",
+      url: "https://example.com/linux-kernel-ransomware",
+    });
+    assert.equal(linux.excluded, true);
+    const kernel = isExcludedContent({
+      title: "AI browser startup Kernel raises $60M to help agents fight malware-laden sites",
+      source: "semafor.com",
+      url: "https://www.semafor.com/article/kernel",
+    });
+    assert.equal(kernel.excluded, false);
+  });
 });
 
 describe("lintSoWhat & cleanSoWhat", () => {

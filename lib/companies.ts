@@ -28,6 +28,9 @@ export interface TrackedCompany {
   vcBacked: string[];
   addedAt: string;
   domain?: string;
+  // Headline match for names that are also common words ("Kernel" vs "Linux
+  // kernel"). When set, lib/filters.ts uses it instead of \bName\b.
+  titlePattern?: RegExp;
 }
 
 export interface DiscoveredCompany {
@@ -105,6 +108,7 @@ export const DOMAIN_ALIASES: Record<string, string> = {
   "cline": "cline.bot",
   "11x": "11x.ai",
   "vapi": "vapi.ai",
+  "kernel": "kernel.sh",
 };
 
 export const COMPANIES: TrackedCompany[] = [
@@ -189,6 +193,10 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "fal",                   beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [],                  addedAt: "2026-05-21", domain: "fal.ai" },
   { name: "LanceDB",              beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [],                  addedAt: "2026-05-21", domain: "lancedb.com" },
   { name: "Cleanlab",             beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"],                      vcBacked: [],                  addedAt: "2026-05-21", domain: "cleanlab.ai" },
+  // Browser infrastructure for agents (cloud browsers, agent identity, logins, payments).
+  // $60M Series B at $600M, Lightspeed, 2026-12-01. Rival: Browserbase.
+  { name: "Kernel", beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Lightspeed", "Accel", "Y Combinator"], addedAt: "2026-12-07", domain: "kernel.sh",
+    titlePattern: /^(?=.*\bkernel(?:\.sh)?\b)(?=.*\b(?:agents?|agentic|browsers?|computer use|lightspeed)\b)/i },
 
   // ── AI Labs — tier 1 ──────────────────────────────────────────────────────
   { name: "Anthropic",       beat: "AI Labs", tier: 1, dealVector: ["strategic_partner", "technology_dependency"], vcBacked: ["Google", "Spark Capital"],       addedAt: "2024-01-01", domain: "anthropic.com" },

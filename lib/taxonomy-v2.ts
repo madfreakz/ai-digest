@@ -161,6 +161,7 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Amazon: "Cloud & Hosting",
   Vercel: "Cloud & Hosting",
   Modal: "Cloud & Hosting",
+  Kernel: "Cloud & Hosting",
   CoreWeave: "Compute",
   Lambda: "Compute",
   Crusoe: "Compute",

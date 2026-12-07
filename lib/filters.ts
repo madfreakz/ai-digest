@@ -8,12 +8,14 @@ export interface FilterableArticle {
 }
 
 const TRACKED_NAMES_LOWER = COMPANIES
-  .map(c => c.name.trim())
-  .filter(name => name.length >= 3)
-  .map(name => ({
-    name,
-    regex: new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
-  }));
+  .filter(c => c.name.trim().length >= 3)
+  .map(c => {
+    const name = c.name.trim();
+    return {
+      name,
+      regex: c.titlePattern ?? new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"),
+    };
+  });
 
 function mentionsTrackedCompany(title: string): boolean {
   return TRACKED_NAMES_LOWER.some(entry => entry.regex.test(title));
