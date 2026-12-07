@@ -14,7 +14,8 @@
     "title": "Deploy on Azure: keep your Lovable apps in your own subscription | Lovable",
     "url": "https://lovable.dev/blog/deploy-on-azure",
     "source": "lovable.dev",
-    "publishedAt": "2026-10-15T12:45:00.000Z"
+    "publishedAt": "2026-10-15T12:45:00.000Z",
+    "soWhatNames": "Azure"
   },
   {
     "id": "replit-byoc",
@@ -31,7 +32,8 @@
     "title": "Bring Your Own Cloud to Replit | Replit",
     "url": "https://replit.com/blog/bring-your-own-cloud",
     "source": "replit.com",
-    "publishedAt": "2026-10-16T09:30:00.000Z"
+    "publishedAt": "2026-10-16T09:30:00.000Z",
+    "soWhatNames": "Azure|AWS|Google Cloud|GCP|cloud"
   },
   {
     "id": "aca-sandboxes",
@@ -41,7 +43,8 @@
     "title": "Introducing Azure Container Apps Sandboxes: Secure Infrastructure for Agentic Workloads | Microsoft Community Hub",
     "url": "https://techcommunity.microsoft.com/blog/appsonazureblog/introducing-azure-container-apps-sandboxes-secure-infrastructure-for-agentic-wor/4524131",
     "source": "techcommunity.microsoft.com",
-    "publishedAt": "2026-06-02T00:00:00.000Z"
+    "publishedAt": "2026-06-02T00:00:00.000Z",
+    "soWhatNames": "Azure|Microsoft"
   },
   {
     "id": "github-spark-retired",
@@ -51,7 +54,8 @@
     "title": "Upcoming deprecation of GitHub Spark on github.com",
     "url": "https://daily.dev/posts/upcoming-deprecation-of-github-spark-on-github-com-zz1ura5gv",
     "source": "daily.dev",
-    "publishedAt": "2026-08-04T16:36:17.000Z"
+    "publishedAt": "2026-08-04T16:36:17.000Z",
+    "soWhatNames": "GitHub|Microsoft|Azure"
   },
   {
     "id": "neon-azure-retired",
@@ -61,7 +65,8 @@
     "title": "[Deprecate]: Neon Postgres Azure SDK packages (service retirement) \u00b7 Issue #37613 \u00b7 Azure/azure-sdk-for-js \u00b7 GitHub",
     "url": "https://github.com/azure/azure-sdk-for-js/issues/37613",
     "source": "github.com",
-    "publishedAt": "2026-03-12T10:32:07.000Z"
+    "publishedAt": "2026-03-12T10:32:07.000Z",
+    "soWhatNames": "Azure|Neon|Postgres|database|data layer"
   },
   {
     "id": "ignite-microsoft-iq",
@@ -71,7 +76,8 @@
     "title": "Introducing the new Microsoft IQ: Putting your organization's intelligence to work in every agent | Microsoft Azure Blog",
     "url": "https://azure.microsoft.com/en-us/blog/introducing-the-new-microsoft-iq-putting-your-organizations-intelligence-to-work-in-every-agent/",
     "source": "azure.microsoft.com",
-    "publishedAt": "2026-11-17T18:05:00.000Z"
+    "publishedAt": "2026-11-17T18:05:00.000Z",
+    "soWhatNames": "Microsoft|IQ"
   },
   {
     "id": "lovable-google-cloud",
@@ -88,7 +94,8 @@
     "title": "Lovable Expands Collaboration With Google Cloud to Scale AI-Powered Software Creation - Jun 3, 2026",
     "url": "https://www.googlecloudpresscorner.com/2026-06-03-Lovable-Expands-Collaboration-With-Google-Cloud-to-Scale-AI-Powered-Software-Creation",
     "source": "googlecloudpresscorner.com",
-    "publishedAt": "2026-06-03T00:00:00.000Z"
+    "publishedAt": "2026-06-03T00:00:00.000Z",
+    "soWhatNames": "Google Cloud|GCP|Google"
   },
   {
     "id": "v0-aws-databases",
@@ -105,7 +112,8 @@
     "title": "AWS Databases are now available on v0 by Vercel - AWS",
     "url": "https://aws.amazon.com/about-aws/whats-new/2026/01/aws-databases-available-vercel-v0/",
     "source": "aws.amazon.com",
-    "publishedAt": "2026-01-15T00:00:00.000Z"
+    "publishedAt": "2026-01-15T00:00:00.000Z",
+    "soWhatNames": "AWS|Amazon"
   },
   {
     "id": "coreweave-loan",

@@ -2,11 +2,12 @@
  * Digest v2 fixture eval (plan, Verification 3), $0 Exa when the text cache
  * exists. Gates the six-beat taxonomy swap (2b).
  *
- * Now: routes the 17 public fixture stories through the harvest classifier
- * (Jev) with the six-beat draft (lib/taxonomy-v2.ts) and checks beat accuracy
- * (bar: >= 15/17) plus whether each story would be kept.
- * With 2e: adds the "So what?" checks (no cloud named in controls, the
- * affected cloud or layer named in >= 7/8 MSFT stories, hostingDeal filled).
+ * 1. Routing: the 17 public fixture stories go through the harvest classifier
+ *    (Jev) with the six-beat draft (lib/taxonomy-v2.ts). Bar: >= 15/17.
+ * 2. "So what?" (2e draft, lib/scoring-v2.ts): each expected beat's stories are
+ *    scored with the v2 rules. Bars: no cloud provider named in any control,
+ *    the affected cloud or layer named in >= 7/8 MSFT stories, every
+ *    builder <-> cloud story fills hostingDeal correctly, lint clean.
  *
  * Run: npx tsx --env-file=.env.local scripts/eval-v2.ts
  * Output: scripts/out/eval-v2-<date>.md
@@ -17,6 +18,9 @@ import Exa from "exa-js";
 import { V2_BEATS, type V2Beat } from "../lib/taxonomy-v2";
 import { classifyWithJev, harvestWouldKeep, pMeaningfulOf } from "../lib/jev-classify";
 import { sanitizeUntrusted } from "../lib/summarize";
+import { scoreCandidatesV2, type ArticleV2 } from "../lib/scoring-v2";
+import { lintSoWhat } from "../lib/filters";
+import { normalizeUrl } from "../lib/exa";
 
 interface Fixture {
   id: string;
@@ -25,6 +29,7 @@ interface Fixture {
   alsoOk?: V2Beat[];
   cloudInSoWhat: boolean | null;
   hostingDeal?: { builder: string; cloud: string };
+  soWhatNames?: string; // regex source: the cloud or layer an MSFT story's "So what?" should name
   title: string;
   url: string;
   source: string;
@@ -88,6 +93,67 @@ async function main() {
   }
 
   const pass = correct >= BEAT_BAR;
+
+  // ── "So what?" checks with the v2 rules ──────────────────────────────────
+  const CLOUD_RE = /\b(Azure|AWS|Amazon Web Services|Google Cloud|GCP)\b/i;
+  const byBeat = new Map<V2Beat, Fixture[]>();
+  for (const f of fixtures) byBeat.set(f.beat, [...(byBeat.get(f.beat) ?? []), f]);
+  const scored = new Map<string, ArticleV2>();
+  let modelUsed = "";
+  for (const [beat, group] of byBeat) {
+    const res = await scoreCandidatesV2(beat, group.map(f => ({
+      title: f.title, url: f.url, source: f.source, publishedAt: f.publishedAt, text: text[f.id],
+    })));
+    modelUsed = res.modelUsed;
+    const byUrl = new Map(res.articles.map(a => [normalizeUrl(a.url), a]));
+    group.forEach((f, i) => {
+      const a = byUrl.get(normalizeUrl(f.url)) ?? res.articles.find(x => x.title === f.title) ?? (res.articles.length === group.length ? res.articles[i] : undefined);
+      if (a) scored.set(f.id, a);
+    });
+  }
+
+  let controlsClean = 0, controlsTotal = 0, msftNamed = 0, msftTotal = 0, dealsOk = 0, dealsTotal = 0, lintOk = 0, spurious = 0;
+  const soRows: string[] = [];
+  for (const f of fixtures) {
+    const a = scored.get(f.id);
+    if (!a) {
+      soRows.push(`| ${f.id} | ${f.group} | **not returned** | - | - | - | - |`);
+      if (f.group === "control") controlsTotal++;
+      if (f.soWhatNames) msftTotal++;
+      if (f.hostingDeal) dealsTotal++;
+      continue;
+    }
+    const line = a.bdRelevance;
+    const lint = lintSoWhat(line);
+    if (lint.ok) lintOk++;
+    const checks: string[] = [];
+    if (f.group === "control") {
+      controlsTotal++;
+      const named = CLOUD_RE.test(line);
+      if (!named) controlsClean++;
+      checks.push(named ? "**names a cloud**" : "no cloud: ok");
+    }
+    if (f.soWhatNames) {
+      msftTotal++;
+      const hit = new RegExp(`\\b(${f.soWhatNames})`, "i").test(line);
+      if (hit) msftNamed++;
+      checks.push(hit ? "names cloud/layer: ok" : "**misses cloud/layer**");
+    }
+    let deal = a.hostingDeal ? `${a.hostingDeal.builder} → ${a.hostingDeal.cloud} (${a.hostingDeal.door})` : "-";
+    if (f.hostingDeal) {
+      dealsTotal++;
+      const hd = a.hostingDeal;
+      const match = (x: string, y: string) => x.toLowerCase().includes(y.toLowerCase()) || y.toLowerCase().includes(x.toLowerCase());
+      const ok = !!hd && match(hd.builder, f.hostingDeal.builder) && match(hd.cloud, f.hostingDeal.cloud);
+      if (ok) dealsOk++;
+      deal += ok ? " ok" : " **wrong**";
+    } else if (a.hostingDeal) {
+      spurious++;
+      deal += " (unexpected)";
+    }
+    soRows.push(`| ${f.id} | ${f.group} | ${line.replace(/\|/g, "/")} | ${a.valueTo} | ${deal} | ${checks.join("; ") || "-"} | ${lint.ok ? "ok" : lint.issues.join(", ")} (${lint.wordCount}w) |`);
+  }
+  const soPass = controlsClean === controlsTotal && msftNamed >= 7 && dealsOk === dealsTotal && lintOk === fixtures.length;
   const md = [
     "# Digest v2 fixture eval",
     "",
@@ -95,11 +161,17 @@ async function main() {
     "",
     `**Beat routing: ${correct}/${fixtures.length} (bar ${BEAT_BAR}): ${pass ? "PASS" : "FAIL"}**`,
     "",
-    "\"So what?\" checks run once the v2 scoring rubric (2e) exists.",
+    `**"So what?" (v2 rules, ${modelUsed}): ${soPass ? "PASS" : "FAIL"}.** Controls naming no cloud ${controlsClean}/${controlsTotal} (bar all); MSFT stories naming the cloud or layer ${msftNamed}/${msftTotal} (bar 7); hostingDeal correct ${dealsOk}/${dealsTotal} (bar all), ${spurious} unexpected; lint clean ${lintOk}/${fixtures.length}.`,
     "",
     "| Story | Group | Expected beat | Jev beat | Correct | Top beat probabilities | Harvest gate (P meaningful+) |",
     "|---|---|---|---|---|---|---|",
     ...rows,
+    "",
+    "## \"So what?\" lines (v2 rules)",
+    "",
+    "| Story | Group | So what? | Value toward | hostingDeal | Checks | Lint |",
+    "|---|---|---|---|---|---|---|",
+    ...soRows,
     "",
   ].join("\n");
   const outDir = join(__dirname, "out");
