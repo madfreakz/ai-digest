@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/harvest", "schedule": "30 7 * * *" },
     { "path": "/api/beat?beat=Physical%20AI", "schedule": "0 10 * * *" },
     { "path": "/api/beat?beat=AI%20Infrastructure", "schedule": "0 11 * * *" },
     { "path": "/api/beat?beat=AI%20Labs", "schedule": "0 12 * * *" },
@@ -12,6 +13,7 @@
     "app/api/beat/route.ts": { "maxDuration": 300 },
     "app/api/digest/route.ts": { "maxDuration": 300 },
     "app/api/send-digest/route.ts": { "maxDuration": 300 },
-    "app/api/weekly-digest/route.ts": { "maxDuration": 300 }
+    "app/api/weekly-digest/route.ts": { "maxDuration": 300 },
+    "app/api/harvest/route.ts": { "maxDuration": 300 }
   }
 }

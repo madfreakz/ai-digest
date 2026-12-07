@@ -215,3 +215,20 @@ export async function fetchBeatRssArticles(beat: Beat): Promise<ExaArticle[]> {
   console.log(`[rss] ${beat} - fetched ${combined.length} articles across ${feeds.length} feeds`);
   return combined;
 }
+
+/** Every beat's feeds in one pass, deduped by normalized URL (harvest, Digest v2 2g). */
+export async function fetchAllRssArticles(): Promise<ExaArticle[]> {
+  const beats = Object.keys(BEAT_RSS_FEEDS) as Beat[];
+  const perBeat = await Promise.all(beats.map(beat => fetchBeatRssArticles(beat)));
+  const seen = new Set<string>();
+  const combined: ExaArticle[] = [];
+  for (const items of perBeat) {
+    for (const item of items) {
+      const norm = normalizeUrl(item.url);
+      if (seen.has(norm)) continue;
+      seen.add(norm);
+      combined.push(item);
+    }
+  }
+  return combined;
+}

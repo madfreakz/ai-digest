@@ -102,6 +102,36 @@ export function isExcludedContent(article: FilterableArticle): { excluded: boole
   return { excluded: false };
 }
 
+// ── Harvest-only noise filter ────────────────────────────────────────────────
+// The Jev readout (2026-12-07) showed Jev keeps roundups, dated news digests,
+// bare model cards and landing pages. The harvest drops them before Jev sees
+// them. Not used by the legacy per-beat path, so live output is unchanged.
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?";
+const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
+  { reason: "roundup", re: /\b(round-?up|recap|newsletter)\b/i },
+  { reason: "roundup", re: /\b(news|robot(?:ics)?|ai)\s+(digest|briefing)\b/i },
+  { reason: "roundup", re: /\b(weekly|daily|monthly)\b.*\b(report|news|brief|briefing|update|watch|digest)\b/i },
+  { reason: "roundup", re: /\b(brief|issue|edition)\s+no\.?\s*\d+/i },
+  { reason: "roundup", re: /^latest\s+(briefings?|news|ai funding|funding rounds?)\b/i },
+  { reason: "roundup", re: new RegExp(`[—–:-]\\s*${MONTH}\\s+\\d{1,2}(?:\\s*[–-]\\s*\\d{1,2})?,?\\s+\\d{4}\\b`, "i") },
+  { reason: "roundup", re: new RegExp(`\\bnews,\\s+${MONTH}\\s+\\d{1,2}\\b`, "i") },
+  // A date range in a headline ("November 23–27, 2026") marks a periodic issue.
+  { reason: "roundup", re: new RegExp(`\\b${MONTH}\\s+\\d{1,2}\\s*[–-]\\s*\\d{1,2},?\\s+\\d{4}\\b`, "i") },
+  { reason: "landing page", re: /\bofficial site\b|\bnews (?:and|&) (?:product )?announcements\b/i },
+  { reason: "model card", re: /^[\w.]+(?:-[\w.]+)*-\d+(?:\.\d+)?B(?:-A\d+(?:\.\d+)?B)?(?:-[\w.]+)*$/i },
+];
+
+export function harvestNoiseReason(title: string): string | null {
+  const t = (title ?? "").trim();
+  if (!t) return "empty title";
+  // One or two words is a landing or section page ("Microsoft AI"), not a story.
+  if (t.split(/\s+/).length <= 2 && !/\d/.test(t)) return "landing page";
+  for (const rule of HARVEST_NOISE_TITLE) {
+    if (rule.re.test(t)) return rule.reason;
+  }
+  return null;
+}
+
 export function filterNoisyArticles<T extends FilterableArticle>(
   articles: T[],
 ): { kept: T[]; dropped: Array<{ title: string; reason: string }> } {

@@ -190,6 +190,81 @@ export async function fetchAllNews(): Promise<ExaArticle[]> {
   return beatResultArrays.flatMap(r => r.status === "fulfilled" ? r.value : []);
 }
 
+// ── Harvest (Digest v2, 2g) ──────────────────────────────────────────────────
+// One daily pull for every beat into a shared pool, instead of a 7-day search
+// per beat. The beat queries are reused as-is (the shadow week compares
+// retrieval on the current taxonomy), the 4 per-beat TechCrunch queries become
+// one broad one, and the window is 72h: Exa can index stories days late, and
+// the pool already holds everything older.
+export const HARVEST_TC_QUERY = "AI companies, models, infrastructure, robotics and agents: launches, partnerships and strategic moves";
+
+export interface HarvestExaResult {
+  articles: ExaArticle[];
+  searches: number;
+  failures: number;
+}
+
+export async function fetchHarvestNews(windowHours: number, includeVcBlogs: boolean): Promise<HarvestExaResult> {
+  const exa = new Exa(process.env.EXA_API_KEY!);
+  const startDate = new Date(Date.now() - windowHours * 60 * 60 * 1000).toISOString();
+  const text = { maxCharacters: ARTICLE_TEXT_CHARS };
+
+  const jobs: Array<{ hint: Beat; query: string; opts: Record<string, unknown> }> = [];
+  for (const [beat, queries] of BEAT_QUERIES) {
+    for (const q of queries) {
+      jobs.push({ hint: beat, query: q, opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text } });
+    }
+  }
+  jobs.push({
+    hint: "AI Labs",
+    query: HARVEST_TC_QUERY,
+    opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text, includeDomains: ["techcrunch.com"] },
+  });
+  if (includeVcBlogs) {
+    jobs.push({
+      hint: "AI Labs",
+      query: "AI startup portfolio company funding announcement",
+      opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text, includeDomains: VC_DOMAINS },
+    });
+  }
+
+  const seen = new Set<string>();
+  const articles: ExaArticle[] = [];
+  let failures = 0;
+  await Promise.allSettled(
+    jobs.map(async ({ hint, query, opts }) => {
+      try {
+        const result = await withRetry(() => exa.searchAndContents(query, opts as any));
+        console.log(`[harvest:exa] "${query.slice(0, 40)}..." - results: ${result.results.length}`);
+        for (const item of result.results) {
+          let hostname: string;
+          try {
+            hostname = new URL(item.url).hostname.replace(/^www\./, "");
+          } catch {
+            continue;
+          }
+          const normalized = normalizeUrl(item.url);
+          if (seen.has(normalized)) continue;
+          seen.add(normalized);
+          articles.push({
+            title: item.title ?? "Untitled",
+            url: item.url,
+            publishedAt: item.publishedDate ?? new Date().toISOString(),
+            text: (item as Record<string, unknown>).text as string | undefined,
+            source: hostname,
+            ogImage: ((item as Record<string, unknown>).image as string | null) ?? null,
+            beatHint: hint,
+          });
+        }
+      } catch (err) {
+        failures++;
+        console.error(`[harvest:exa] "${query.slice(0, 40)}..." failed:`, err instanceof Error ? err.message : String(err));
+      }
+    }),
+  );
+  return { articles, searches: jobs.length, failures };
+}
+
 export async function fetchVcBlogArticles(): Promise<ExaArticle[]> {
   const exa = new Exa(process.env.EXA_API_KEY!);
   const sevenDaysAgo = new Date();

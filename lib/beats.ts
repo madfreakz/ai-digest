@@ -15,14 +15,28 @@ export interface BeatSpec {
   order: number;
   /** Hour (UTC) of the beat's refresh cron in vercel.json. */
   cronHourUtc: number;
+  /** What belongs in the beat, in plain words. The harvest classifier (Jev) routes on it. */
+  description: string;
 }
 
 // Canonical order. It is also the order of every schema enum.
 export const BEATS = [
-  { name: "Physical AI",       slug: "physical-ai",       color: "#1B3A6B", order: 3, cronHourUtc: 10 },
-  { name: "AI Infrastructure", slug: "ai-infrastructure", color: "#0369a1", order: 2, cronHourUtc: 11 },
-  { name: "AI Labs",           slug: "ai-labs",           color: "#6d28d9", order: 0, cronHourUtc: 12 },
-  { name: "Vertical AI",       slug: "vertical-ai",       color: "#065f46", order: 1, cronHourUtc: 13 },
+  {
+    name: "Physical AI", slug: "physical-ai", color: "#1B3A6B", order: 3, cronHourUtc: 10,
+    description: "Robotics, humanoids, autonomous vehicles and machines, embodied AI, and the models and hardware behind them",
+  },
+  {
+    name: "AI Infrastructure", slug: "ai-infrastructure", color: "#0369a1", order: 2, cronHourUtc: 11,
+    description: "Compute, GPUs and chips, data centers, cloud, inference and training platforms, and developer tooling for AI",
+  },
+  {
+    name: "AI Labs", slug: "ai-labs", color: "#6d28d9", order: 0, cronHourUtc: 12,
+    description: "AI model labs and their models, products, research, business, and leadership (OpenAI, Anthropic, Google DeepMind, Meta, xAI, Mistral, and others)",
+  },
+  {
+    name: "Vertical AI", slug: "vertical-ai", color: "#065f46", order: 1, cronHourUtc: 13,
+    description: "AI applications and companies built for a specific industry or job function",
+  },
 ] as const satisfies readonly BeatSpec[];
 
 export type Beat = (typeof BEATS)[number]["name"];

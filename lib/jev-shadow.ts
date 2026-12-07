@@ -18,7 +18,7 @@
 import type { Beat } from "./companies";
 
 export const JEV_MODEL = "typesafe/jev-1.14";
-const DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions";
+export const DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions";
 
 // The experiment turns itself off after this instant unless JEV_SHADOW_UNTIL
 // overrides it. JEV_SHADOW=off is the kill switch.
