@@ -67,6 +67,27 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     });
     assert.equal(kernel.excluded, false);
   });
+
+  test("common-word company names only count with a company cue in the headline", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Generic uses still hit the cybersecurity exclusion.
+    assert.equal(keep("Emergent ransomware tactics target hospitals"), true);
+    assert.equal(keep("Ransomware gangs warp their tactics"), true);
+    assert.equal(keep("Temporal patterns in malware campaigns"), true);
+    // The companies themselves are exempt.
+    assert.equal(keep("Vibe-coding unicorn Emergent adds malware scanning for apps"), false);
+    assert.equal(keep("Warp raises funding for its agentic terminal as malware threats grow"), false);
+    assert.equal(keep("Temporal raises $550M as durable agents fight ransomware"), false);
+    assert.equal(keep("humans& lab hires former cybersecurity chief"), false);
+    assert.equal(keep("Oracle Health rolls out AI scribe for patients"), true);
+    assert.equal(keep("Oracle signs AI capacity deal tied to patients data platform"), false);
+  });
+
+  test("tracked company names are unique", async () => {
+    const { COMPANIES } = await import("../lib/companies");
+    const names = COMPANIES.map(c => c.name.toLowerCase());
+    assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+  });
 });
 
 describe("lintSoWhat & cleanSoWhat", () => {

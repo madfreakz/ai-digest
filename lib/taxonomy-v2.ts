@@ -134,27 +134,11 @@ export const V2_FEED_CANDIDATES: FeedCandidate[] = [
   { beat: "Physical AI", name: "Waymo", urls: ["https://waymo.com/blog/rss.xml"] },
 ];
 
-// Companies for 2d. Additions are tracked at the swap; moves re-home companies
-// that today sit in the old beats. Checked against /api/admin/discovered-companies
-// on 2026-12-07: Nebius (3 sightings), Ora (5) and E2B (1) already recur;
-// GitHub, Supabase, Daytona, Base44 and Netlify have not surfaced yet, because
-// no current query or feed covers them. Lambda and Crusoe are already tracked.
-export const V2_COMPANY_ADDITIONS: Array<{ name: string; domain: string; beat: V2Beat; tier: 1 | 2 | 3 }> = [
-  { name: "GitHub", domain: "github.com", beat: "Agentic Dev", tier: 1 },
-  { name: "Base44", domain: "base44.com", beat: "Agentic Dev", tier: 2 },
-  { name: "Superblocks", domain: "superblocks.com", beat: "Agentic Dev", tier: 3 },
-  { name: "Retool", domain: "retool.com", beat: "Agentic Dev", tier: 2 },
-  { name: "Supabase", domain: "supabase.com", beat: "Cloud & Hosting", tier: 1 },
-  { name: "Databricks", domain: "databricks.com", beat: "Cloud & Hosting", tier: 1 },
-  { name: "E2B", domain: "e2b.dev", beat: "Cloud & Hosting", tier: 2 },
-  { name: "Daytona", domain: "daytona.io", beat: "Cloud & Hosting", tier: 2 },
-  { name: "Netlify", domain: "netlify.com", beat: "Cloud & Hosting", tier: 2 },
-  { name: "Railway", domain: "railway.com", beat: "Cloud & Hosting", tier: 3 },
-  { name: "Render", domain: "render.com", beat: "Cloud & Hosting", tier: 3 },
-  { name: "Fly.io", domain: "fly.io", beat: "Cloud & Hosting", tier: 3 },
-  { name: "Ora", domain: "ora.ai", beat: "Cloud & Hosting", tier: 3 },
-  { name: "Nebius", domain: "nebius.com", beat: "Compute", tier: 1 },
-];
+// Companies for 2d. The additions drafted here were promoted to the live
+// COMPANIES list on 2026-12-07 (with the wider MSFT-relevant refresh), so at
+// the swap they only need re-homing via V2_COMPANY_MOVES. Render was dropped:
+// the name is too common a word to match headlines safely.
+export const V2_COMPANY_ADDITIONS: Array<{ name: string; domain: string; beat: V2Beat; tier: 1 | 2 | 3 }> = [];
 
 export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Microsoft: "Cloud & Hosting",
@@ -162,6 +146,49 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Vercel: "Cloud & Hosting",
   Modal: "Cloud & Hosting",
   Kernel: "Cloud & Hosting",
+  Browserbase: "Cloud & Hosting",
+  // 2026-12-07 MSFT-relevant refresh
+  GitHub: "Agentic Dev",
+  Emergent: "Agentic Dev",
+  Poolside: "Agentic Dev",
+  Base44: "Agentic Dev",
+  Retool: "Agentic Dev",
+  Superblocks: "Agentic Dev",
+  CodeRabbit: "Agentic Dev",
+  Greptile: "Agentic Dev",
+  Warp: "Agentic Dev",
+  Traversal: "Agentic Dev",
+  "Google Cloud": "Cloud & Hosting",
+  Cloudflare: "Cloud & Hosting",
+  Supabase: "Cloud & Hosting",
+  Databricks: "Cloud & Hosting",
+  Daytona: "Cloud & Hosting",
+  E2B: "Cloud & Hosting",
+  Netlify: "Cloud & Hosting",
+  Temporal: "Cloud & Hosting",
+  PlanetScale: "Cloud & Hosting",
+  Railway: "Cloud & Hosting",
+  "Fly.io": "Cloud & Hosting",
+  Ora: "Cloud & Hosting",
+  Oracle: "Compute",
+  AMD: "Compute",
+  Nebius: "Compute",
+  "Gimlet Labs": "Compute",
+  Inferact: "Compute",
+  RadixArk: "Compute",
+  DeepInfra: "Compute",
+  TensorWave: "Compute",
+  Fractile: "Compute",
+  "Thinking Machines Lab": "Models & Labs",
+  DeepSeek: "Models & Labs",
+  "Moonshot AI": "Models & Labs",
+  "humans&": "Models & Labs",
+  "Periodic Labs": "Models & Labs",
+  "AMI Labs": "Models & Labs",
+  Mirendil: "Models & Labs",
+  Decart: "Models & Labs",
+  Salesforce: "Enterprise Agents",
+  ServiceNow: "Enterprise Agents",
   CoreWeave: "Compute",
   Lambda: "Compute",
   Crusoe: "Compute",
