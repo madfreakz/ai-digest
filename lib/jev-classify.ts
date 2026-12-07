@@ -8,7 +8,7 @@
 // Never throws: a failed or timed-out call comes back as { error } and the
 // harvest retries that article on its next run.
 
-import { BEATS, type Beat } from "./beats";
+import { BEATS, type Beat, type BeatSpec } from "./beats";
 import { DECISIONS_URL, JEV_MODEL, SHIFT_LEVELS, VALUE_TO_CRITERIA } from "./jev-shadow";
 
 const CALL_TIMEOUT_MS = 15_000;
@@ -17,12 +17,24 @@ const CONCURRENCY = 10;
 const UNRELATED = "unrelated";
 const beatKey = (slug: string) => slug.replace(/-/g, "_");
 
-export const HARVEST_BEAT_CRITERIA: Record<string, string> = {
-  ...Object.fromEntries(BEATS.map(b => [beatKey(b.slug), b.description])),
-  [UNRELATED]: "Not about AI, robotics, or AI infrastructure at all",
-};
+export interface BeatRouting {
+  criteria: Record<string, string>; // Jev choice key -> description
+  keyToName: Map<string, string>;
+}
 
-const KEY_TO_BEAT = new Map<string, Beat>(BEATS.map(b => [beatKey(b.slug), b.name]));
+/** Jev's beat choice for a beat list. The live harvest uses BEATS; eval-v2 passes the six-beat draft. */
+export function beatRouting(specs: readonly BeatSpec[]): BeatRouting {
+  return {
+    criteria: {
+      ...Object.fromEntries(specs.map(b => [beatKey(b.slug), b.description])),
+      [UNRELATED]: "Not about AI, robotics, or AI infrastructure at all",
+    },
+    keyToName: new Map(specs.map(b => [beatKey(b.slug), b.name])),
+  };
+}
+
+const CURRENT_ROUTING = beatRouting(BEATS);
+export const HARVEST_BEAT_CRITERIA = CURRENT_ROUTING.criteria;
 
 export interface ClassifyInput {
   url: string; // pool key (normalized)
@@ -36,7 +48,7 @@ export interface HarvestVerdict {
   shiftProbs: number[]; // P(level 0..3), SHIFT_LEVELS order
   leverage: number; // P(changes who holds leverage)
   valueTo: string; // VALUE_TO_CRITERIA key
-  beat: Beat | null; // null = unrelated to AI
+  beat: Beat | null; // null = unrelated to AI (with a custom routing, a name from that beat list)
   beatProbs: Record<string, number>;
 }
 
@@ -68,7 +80,7 @@ export function harvestWouldKeep(v: HarvestVerdict, g: HarvestGate = HARVEST_GAT
   );
 }
 
-export function buildClassifyRequest(a: ClassifyInput) {
+export function buildClassifyRequest(a: ClassifyInput, routing: BeatRouting = CURRENT_ROUTING) {
   return {
     model: JEV_MODEL,
     state: {
@@ -99,7 +111,7 @@ export function buildClassifyRequest(a: ClassifyInput) {
       beat: {
         type: "choice",
         instructions: "Which area of AI is the story in `title` and `excerpt` mainly about?",
-        criteria: HARVEST_BEAT_CRITERIA,
+        criteria: routing.criteria,
       },
     },
   };
@@ -109,7 +121,7 @@ function num(v: unknown): number | null {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
-export function parseClassifyResponse(body: unknown): HarvestVerdict {
+export function parseClassifyResponse(body: unknown, routing: BeatRouting = CURRENT_ROUTING): HarvestVerdict {
   const answers = (body as { answers?: Record<string, Record<string, unknown>> })?.answers;
   if (!answers) throw new Error("no answers in response");
   const shiftRaw = (answers.shift?.probabilities ?? {}) as Record<string, unknown>;
@@ -125,12 +137,12 @@ export function parseClassifyResponse(body: unknown): HarvestVerdict {
   }
   // Index probabilities by key, not position: Jev's key order varies between calls.
   const beatRaw = (answers.beat?.probabilities ?? {}) as Record<string, unknown>;
-  const beatProbs = Object.fromEntries(Object.keys(HARVEST_BEAT_CRITERIA).map(k => [k, num(beatRaw[k]) ?? 0]));
+  const beatProbs = Object.fromEntries(Object.keys(routing.criteria).map(k => [k, num(beatRaw[k]) ?? 0]));
   return {
     shiftProbs,
     leverage,
     valueTo,
-    beat: KEY_TO_BEAT.get(beatChoice) ?? null,
+    beat: (routing.keyToName.get(beatChoice) ?? null) as Beat | null,
     beatProbs,
   };
 }
@@ -142,18 +154,19 @@ async function classifyOne(
   apiKey: string,
   fetchImpl: FetchLike,
   signal: AbortSignal,
+  routing: BeatRouting,
 ): Promise<ClassifyResult> {
   try {
     const res = await fetchImpl(DECISIONS_URL, {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify(buildClassifyRequest(a)),
+      body: JSON.stringify(buildClassifyRequest(a, routing)),
       signal,
     });
     if (!res.ok) return { error: `HTTP ${res.status}` };
     const body = await res.json();
     const cost = num((body as { usage?: { cost?: unknown } })?.usage?.cost) ?? 0;
-    return { verdict: parseClassifyResponse(body), cost };
+    return { verdict: parseClassifyResponse(body, routing), cost };
   } catch (err) {
     return { error: err instanceof Error ? err.message.slice(0, 120) : String(err).slice(0, 120) };
   }
@@ -162,7 +175,7 @@ async function classifyOne(
 /** Classify every article within `budgetMs`. Never throws. */
 export async function classifyWithJev(
   articles: ClassifyInput[],
-  opts: { fetchImpl?: FetchLike; timeoutMs?: number; budgetMs: number; apiKey?: string },
+  opts: { fetchImpl?: FetchLike; timeoutMs?: number; budgetMs: number; apiKey?: string; beats?: readonly BeatSpec[] },
 ): Promise<Map<string, ClassifyResult>> {
   const out = new Map<string, ClassifyResult>();
   const apiKey = opts.apiKey ?? process.env.OPENROUTER_API_KEY?.trim();
@@ -173,6 +186,7 @@ export async function classifyWithJev(
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? CALL_TIMEOUT_MS;
   const budget = AbortSignal.timeout(opts.budgetMs);
+  const routing = opts.beats ? beatRouting(opts.beats) : CURRENT_ROUTING;
   let next = 0;
   const worker = async () => {
     while (next < articles.length) {
@@ -181,7 +195,7 @@ export async function classifyWithJev(
         out.set(a.url, { error: "classify budget exceeded" });
         continue;
       }
-      out.set(a.url, await classifyOne(a, apiKey, fetchImpl, AbortSignal.any([budget, AbortSignal.timeout(timeoutMs)])));
+      out.set(a.url, await classifyOne(a, apiKey, fetchImpl, AbortSignal.any([budget, AbortSignal.timeout(timeoutMs)]), routing));
     }
   };
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, articles.length) }, worker));

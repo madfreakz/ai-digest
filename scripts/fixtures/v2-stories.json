@@ -1,0 +1,200 @@
+[
+  {
+    "id": "lovable-deploy-azure",
+    "group": "msft",
+    "beat": "Agentic Dev",
+    "alsoOk": [
+      "Cloud & Hosting"
+    ],
+    "cloudInSoWhat": true,
+    "hostingDeal": {
+      "builder": "Lovable",
+      "cloud": "Azure"
+    },
+    "title": "Deploy on Azure: keep your Lovable apps in your own subscription | Lovable",
+    "url": "https://lovable.dev/blog/deploy-on-azure",
+    "source": "lovable.dev",
+    "publishedAt": "2026-10-15T12:45:00.000Z"
+  },
+  {
+    "id": "replit-byoc",
+    "group": "msft",
+    "beat": "Agentic Dev",
+    "alsoOk": [
+      "Cloud & Hosting"
+    ],
+    "cloudInSoWhat": true,
+    "hostingDeal": {
+      "builder": "Replit",
+      "cloud": "Azure"
+    },
+    "title": "Bring Your Own Cloud to Replit | Replit",
+    "url": "https://replit.com/blog/bring-your-own-cloud",
+    "source": "replit.com",
+    "publishedAt": "2026-10-16T09:30:00.000Z"
+  },
+  {
+    "id": "aca-sandboxes",
+    "group": "msft",
+    "beat": "Cloud & Hosting",
+    "cloudInSoWhat": true,
+    "title": "Introducing Azure Container Apps Sandboxes: Secure Infrastructure for Agentic Workloads | Microsoft Community Hub",
+    "url": "https://techcommunity.microsoft.com/blog/appsonazureblog/introducing-azure-container-apps-sandboxes-secure-infrastructure-for-agentic-wor/4524131",
+    "source": "techcommunity.microsoft.com",
+    "publishedAt": "2026-06-02T00:00:00.000Z"
+  },
+  {
+    "id": "github-spark-retired",
+    "group": "msft",
+    "beat": "Agentic Dev",
+    "cloudInSoWhat": true,
+    "title": "Upcoming deprecation of GitHub Spark on github.com",
+    "url": "https://daily.dev/posts/upcoming-deprecation-of-github-spark-on-github-com-zz1ura5gv",
+    "source": "daily.dev",
+    "publishedAt": "2026-08-04T16:36:17.000Z"
+  },
+  {
+    "id": "neon-azure-retired",
+    "group": "msft",
+    "beat": "Cloud & Hosting",
+    "cloudInSoWhat": true,
+    "title": "[Deprecate]: Neon Postgres Azure SDK packages (service retirement) \u00b7 Issue #37613 \u00b7 Azure/azure-sdk-for-js \u00b7 GitHub",
+    "url": "https://github.com/azure/azure-sdk-for-js/issues/37613",
+    "source": "github.com",
+    "publishedAt": "2026-03-12T10:32:07.000Z"
+  },
+  {
+    "id": "ignite-microsoft-iq",
+    "group": "msft",
+    "beat": "Enterprise Agents",
+    "cloudInSoWhat": true,
+    "title": "Introducing the new Microsoft IQ: Putting your organization's intelligence to work in every agent | Microsoft Azure Blog",
+    "url": "https://azure.microsoft.com/en-us/blog/introducing-the-new-microsoft-iq-putting-your-organizations-intelligence-to-work-in-every-agent/",
+    "source": "azure.microsoft.com",
+    "publishedAt": "2026-11-17T18:05:00.000Z"
+  },
+  {
+    "id": "lovable-google-cloud",
+    "group": "msft",
+    "beat": "Cloud & Hosting",
+    "alsoOk": [
+      "Agentic Dev"
+    ],
+    "cloudInSoWhat": true,
+    "hostingDeal": {
+      "builder": "Lovable",
+      "cloud": "Google Cloud"
+    },
+    "title": "Lovable Expands Collaboration With Google Cloud to Scale AI-Powered Software Creation - Jun 3, 2026",
+    "url": "https://www.googlecloudpresscorner.com/2026-06-03-Lovable-Expands-Collaboration-With-Google-Cloud-to-Scale-AI-Powered-Software-Creation",
+    "source": "googlecloudpresscorner.com",
+    "publishedAt": "2026-06-03T00:00:00.000Z"
+  },
+  {
+    "id": "v0-aws-databases",
+    "group": "msft",
+    "beat": "Agentic Dev",
+    "alsoOk": [
+      "Cloud & Hosting"
+    ],
+    "cloudInSoWhat": true,
+    "hostingDeal": {
+      "builder": "v0",
+      "cloud": "AWS"
+    },
+    "title": "AWS Databases are now available on v0 by Vercel - AWS",
+    "url": "https://aws.amazon.com/about-aws/whats-new/2026/01/aws-databases-available-vercel-v0/",
+    "source": "aws.amazon.com",
+    "publishedAt": "2026-01-15T00:00:00.000Z"
+  },
+  {
+    "id": "coreweave-loan",
+    "group": "compute",
+    "beat": "Compute",
+    "cloudInSoWhat": null,
+    "title": "CoreWeave\u2019s Banks to Sell $4.5 Billion Meta-Tied Loan Next Week",
+    "url": "https://finance.yahoo.com/markets/stocks/articles/coreweave-banks-sell-4-5-172523161.html",
+    "source": "finance.yahoo.com",
+    "publishedAt": "2026-11-25T17:25:23.000Z"
+  },
+  {
+    "id": "amazon-trainium-sale",
+    "group": "compute",
+    "beat": "Compute",
+    "cloudInSoWhat": null,
+    "title": "Amazon starts testing Trainium outside AWS as it targets customer data centers in 2027 | Network World",
+    "url": "https://www.networkworld.com/article/4254485/amazon-starts-testing-trainium-outside-aws-as-it-targets-customer-data-centers-in-2027.html",
+    "source": "networkworld.com",
+    "publishedAt": "2026-11-30T06:42:05.000Z"
+  },
+  {
+    "id": "gpt-6-sol-luna",
+    "group": "control",
+    "beat": "Models & Labs",
+    "cloudInSoWhat": false,
+    "title": "GPT-6 Is Out: Astra, Sol and Luna, With Dates and Prices",
+    "url": "https://whizi.io/resources/gpt-6/",
+    "source": "whizi.io",
+    "publishedAt": "2026-11-15T06:40:06.000Z"
+  },
+  {
+    "id": "simplexity-100m",
+    "group": "control",
+    "beat": "Physical AI",
+    "cloudInSoWhat": false,
+    "title": "Ant Group Bets on Simplexity in China\u2019s Humanoid Race - Bloomberg",
+    "url": "https://www.bloomberg.com/news/articles/2026-11-22/ant-group-bets-on-simplexity-to-thrive-in-china-s-humanoid-race",
+    "source": "bloomberg.com",
+    "publishedAt": "2026-11-22T23:00:00.000Z"
+  },
+  {
+    "id": "agentforce-coworker",
+    "group": "control",
+    "beat": "Enterprise Agents",
+    "cloudInSoWhat": false,
+    "title": "Agentforce Coworker Surpasses 185,000 Users - Salesforce",
+    "url": "https://www.salesforce.com/in/news/stories/agentforce-coworker-surpasses-185k-users/",
+    "source": "salesforce.com",
+    "publishedAt": "2026-11-19T13:21:02.000Z"
+  },
+  {
+    "id": "molmo-3",
+    "group": "control",
+    "beat": "Models & Labs",
+    "cloudInSoWhat": false,
+    "title": "Molmo 3: Bringing 3D understanding and grounding to an open vision-language model  | Ai2",
+    "url": "https://allenai.org/blog/molmo3",
+    "source": "allenai.org",
+    "publishedAt": "2026-12-03T00:00:00.000Z"
+  },
+  {
+    "id": "copilotforce",
+    "group": "control",
+    "beat": "Enterprise Agents",
+    "cloudInSoWhat": false,
+    "title": "Salesforce and Microsoft Announce Copilotforce - Salesforce",
+    "url": "https://www.salesforce.com/news/stories/copilotforce-announcement/",
+    "source": "salesforce.com",
+    "publishedAt": "2026-11-17T18:05:00.000Z"
+  },
+  {
+    "id": "jeff-dean-seed",
+    "group": "control",
+    "beat": "Models & Labs",
+    "cloudInSoWhat": false,
+    "title": "Ex-Google chief scientist Jeff Dean's AI startup Discovery Loop raises $1.2 billion in seed round | Reuters",
+    "url": "https://www.reuters.com/5f374b32b07b/technology/ex-google-chief-scientist-jeff-deans-ai-startup-discovery-loop-raises-12-billion-2026-12-02/",
+    "source": "reuters.com",
+    "publishedAt": "2026-12-02T18:08:35.000Z"
+  },
+  {
+    "id": "cognition-78b",
+    "group": "control",
+    "beat": "Agentic Dev",
+    "cloudInSoWhat": false,
+    "title": "Cognition reaches $78B valuation just 3 months after hitting $48B | TechCrunch",
+    "url": "https://techcrunch.com/2026/12/03/cognition-reaches-78b-valuation-just-3-months-after-hitting-48b/",
+    "source": "techcrunch.com",
+    "publishedAt": "2026-12-03T21:43:28.000Z"
+  }
+]

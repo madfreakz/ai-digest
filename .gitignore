@@ -18,3 +18,6 @@ beat-run.log
 
 # Playwright CLI session state
 .playwright-cli/
+
+# Article text for eval fixtures: publishers own it, so it stays out of this public repo
+scripts/fixtures/.cache/

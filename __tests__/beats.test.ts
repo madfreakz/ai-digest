@@ -81,3 +81,45 @@ describe("lib/beats single source of truth", () => {
     }
   });
 });
+
+describe("six-beat draft (lib/taxonomy-v2.ts)", async () => {
+  const { V2_BEATS, V2_HARVEST_QUERIES, V2_FEED_CANDIDATES, LEGACY_BEAT_MAP, V2_COMPANY_ADDITIONS, V2_COMPANY_MOVES, V2_DROPPED_FEEDS } =
+    await import("../lib/taxonomy-v2");
+  const { beatRouting } = await import("../lib/jev-classify");
+  const names = V2_BEATS.map(b => b.name);
+
+  test("names, slugs, orders and cron hours are unique, and every cron runs before send-digest", () => {
+    for (const key of ["name", "slug", "order", "cronHourUtc"] as const) {
+      assert.equal(new Set(V2_BEATS.map(b => b[key])).size, V2_BEATS.length, key);
+    }
+    for (const b of V2_BEATS) assert.ok(b.cronHourUtc >= 8 && b.cronHourUtc < 14, b.name);
+  });
+
+  test("display order leads with Agentic Dev, Cloud & Hosting, Compute (Mark's order)", () => {
+    const ordered = [...V2_BEATS].sort((a, b) => a.order - b.order).map(b => b.name);
+    assert.deepEqual(ordered.slice(0, 3), ["Agentic Dev", "Cloud & Hosting", "Compute"]);
+  });
+
+  test("every beat has two harvest queries and at least two feeds; no dropped feed is still listed", () => {
+    for (const n of names) {
+      assert.equal(V2_HARVEST_QUERIES[n].length, 2, n);
+      assert.ok(V2_FEED_CANDIDATES.filter(f => f.beat === n).length >= 2, n);
+    }
+    const urls = V2_FEED_CANDIDATES.flatMap(f => f.urls);
+    for (const dropped of V2_DROPPED_FEEDS) assert.ok(!urls.includes(dropped), dropped);
+  });
+
+  test("legacy names, company additions and moves all point at real v2 beats", () => {
+    for (const target of Object.values(LEGACY_BEAT_MAP)) assert.ok(names.includes(target));
+    for (const c of V2_COMPANY_ADDITIONS) assert.ok(names.includes(c.beat), c.name);
+    for (const target of Object.values(V2_COMPANY_MOVES)) assert.ok(names.includes(target));
+  });
+
+  test("Jev routing for the draft offers the six beats plus unrelated", () => {
+    const routing = beatRouting(V2_BEATS);
+    assert.deepEqual(Object.keys(routing.criteria), [
+      "agentic_dev", "cloud_hosting", "compute", "models_labs", "enterprise_agents", "physical_ai", "unrelated",
+    ]);
+    assert.equal(routing.keyToName.get("cloud_hosting"), "Cloud & Hosting");
+  });
+});
