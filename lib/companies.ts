@@ -1,7 +1,8 @@
 import { kv } from "@vercel/kv";
 import { KV_CONFIGURED, DISCOVERED_INDEX_KEY } from "./kv-config";
 
-export type Beat = "Physical AI" | "AI Infrastructure" | "AI Labs" | "Vertical AI";
+import type { Beat } from "./beats";
+export type { Beat };
 
 export type DealSignalType =
   | "funding_round"

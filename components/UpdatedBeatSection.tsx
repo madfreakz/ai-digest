@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import type { Beat } from '@/lib/summarize';
+import type { Beat } from '@/lib/beats';
+import { BEAT_DISPLAY_ORDER, beatSlug } from '@/lib/beats';
 import type { DisplayArticle } from '@/lib/format';
 import UpdatedNewsCard from './UpdatedNewsCard';
 
@@ -9,10 +10,10 @@ interface UpdatedBeatSectionProps {
   articles: DisplayArticle[];
 }
 
-const BEATS: Beat[] = ['AI Labs', 'Vertical AI', 'AI Infrastructure', 'Physical AI'];
+const BEATS: Beat[] = BEAT_DISPLAY_ORDER;
 
 // Section anchors double as shareable URLs: /#physical-ai
-const beatId = (beat: Beat) => beat.toLowerCase().replace(/\s+/g, '-');
+const beatId = (beat: Beat) => beatSlug(beat);
 
 // How long a jump link's smooth scroll keeps scroll-spy quiet, so the
 // highlight doesn't flicker through the sections in between.

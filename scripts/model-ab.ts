@@ -18,6 +18,7 @@ import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel, Type } from "@go
 import type { FunctionDeclaration, Schema, ThinkingConfig } from "@google/genai";
 import { z } from "zod";
 import type { Beat } from "../lib/companies";
+import { BEAT_DISPLAY_ORDER, BEAT_NAMES, beatListProse } from "../lib/beats";
 import { DISCOVERY_BLOCKLIST, getCompanyContext, getStaticCompanyNames, resolveCanonicalCompanyName } from "../lib/companies";
 import type { ExaArticle } from "../lib/exa";
 import { normalizeUrl } from "../lib/exa";
@@ -33,7 +34,7 @@ import {
   type DigestArticle,
 } from "../lib/summarize";
 
-const ALL_BEATS: Beat[] = ["AI Labs", "Vertical AI", "AI Infrastructure", "Physical AI"];
+const ALL_BEATS: Beat[] = BEAT_DISPLAY_ORDER;
 
 type ProviderKind =
   | { kind: "openrouter" }
@@ -85,7 +86,7 @@ const ArticleSchema = z.object({
   title: z.string(),
   url: z.string(),
   source: z.string(),
-  beat: z.enum(["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"]),
+  beat: z.enum(BEAT_NAMES),
   category: z.enum(["Funding", "Product", "AI/Models", "Partnerships", "Hiring", "General"]),
   companyTags: z.array(z.string()),
   summary: z.string(),
@@ -107,7 +108,7 @@ const ToolOutputSchema = z.object({
   discoveredCompanies: z.array(z.object({
     name: z.string(),
     inferredDomain: z.string(),
-    suggestedBeat: z.enum(["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"]),
+    suggestedBeat: z.enum(BEAT_NAMES),
   })).default([]),
 });
 
@@ -127,7 +128,7 @@ const RECORD_ARTICLES_JSON_SCHEMA: Record<string, unknown> = {
           title: { type: "string" },
           url: { type: "string" },
           source: { type: "string" },
-          beat: { type: "string", enum: ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"] },
+          beat: { type: "string", enum: [...BEAT_NAMES] },
           category: { type: "string", enum: ["Funding", "Product", "AI/Models", "Partnerships", "Hiring", "General"] },
           companyTags: { type: "array", items: { type: "string" } },
           summary: { type: "string" },
@@ -153,7 +154,7 @@ const RECORD_ARTICLES_JSON_SCHEMA: Record<string, unknown> = {
         properties: {
           name: { type: "string" },
           inferredDomain: { type: "string" },
-          suggestedBeat: { type: "string", enum: ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"] },
+          suggestedBeat: { type: "string", enum: [...BEAT_NAMES] },
         },
         required: ["name", "inferredDomain", "suggestedBeat"],
       },
@@ -252,7 +253,7 @@ Title: ${sanitizeUntrusted(featured.title, 200)}
 Summary: ${sanitizeUntrusted(featured.summary, 400)}
 Ecosystem shift: ${sanitizeUntrusted(featured.bdRelevance, 400)}`;
 
-  return `You are the editorial lead for Frontier AI Digest, a daily briefing for a product and strategy leader tracking where value is shifting or accruing across Physical AI, AI Infrastructure, AI Labs, and Vertical AI.
+  return `You are the editorial lead for Frontier AI Digest, a daily briefing for a product and strategy leader tracking where value is shifting or accruing across ${beatListProse()}.
 
 TODAY'S LEAD STORY (already chosen; write about THIS one):
 «${DATA_FENCE}»

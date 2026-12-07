@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { cacheBeatArticles } from "@/lib/beat-digests";
 import type { Beat } from "@/lib/companies";
+import { BEAT_NAMES } from "@/lib/beats";
 import { requireCronAuth } from "@/lib/auth";
 
-const VALID_BEATS: Beat[] = ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"];
+const VALID_BEATS: Beat[] = [...BEAT_NAMES];
 
 export const dynamic = "force-dynamic";
 

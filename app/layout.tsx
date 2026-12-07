@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Analytics } from '@vercel/analytics/next';
 import "./globals.css";
+import { beatListProse } from "@/lib/beats";
 
 // Self-hosted and preloaded by next/font/local (OFL): zero external Google
 // Fonts fetch at build time, eliminating Turbopack next/font/google flakiness.
@@ -20,7 +21,7 @@ const body = localFont({
   display: "swap",
 });
 
-const DESCRIPTION = "Daily intelligence on where value shifts across Physical AI, AI Infrastructure, AI Labs, and Vertical AI";
+const DESCRIPTION = `Daily intelligence on where value shifts across ${beatListProse()}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://frontier-ai-digest.vercel.app"),

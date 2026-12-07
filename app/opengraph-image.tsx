@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getPublishedDigest } from "@/lib/beat-digests";
+import { BEAT_NAMES } from "@/lib/beats";
 import { getSynthesisHero } from "@/lib/summarize";
 import { displayTitle, formatEditionDate } from "@/lib/format";
 
@@ -39,7 +40,7 @@ export default async function OpengraphImage() {
             {headline}
           </div>
           <div style={{ display: "flex", marginTop: "auto", fontSize: 26, color: "#736B61" }}>
-            {edition ? `Lead story · ${edition}` : "Physical AI · AI Infrastructure · AI Labs · Vertical AI"}
+            {edition ? `Lead story · ${edition}` : BEAT_NAMES.join(" · ")}
           </div>
         </div>
       </div>

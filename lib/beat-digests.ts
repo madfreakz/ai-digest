@@ -1,5 +1,6 @@
 import { kv } from "@vercel/kv";
 import type { Beat } from "./companies";
+import { BEAT_NAMES } from "./beats";
 import type { DigestArticle, Digest, DigestSynthesis, DiscoveredCompanyResult } from "./summarize";
 import { generateDigest as generateBeatDigest, generateEditorialSynthesis, pickFeaturedArticle, fallbackLead } from "./summarize";
 import { fetchAllNews, fetchBeatNews, fetchVcBlogArticles, normalizeUrl } from "./exa";
@@ -498,7 +499,7 @@ export function deduplicateAcrossBeats(articles: DigestArticle[]): DigestArticle
   return articles.filter((_, idx) => !removed.has(idx));
 }
 
-const BEATS: Beat[] = ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"];
+const BEATS: Beat[] = [...BEAT_NAMES];
 
 export interface BeatFreshness {
   beat: Beat;

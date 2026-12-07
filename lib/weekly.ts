@@ -3,6 +3,7 @@ import type { Schema } from "@google/genai";
 import { kv } from "@vercel/kv";
 import { z } from "zod";
 import type { Beat } from "./companies";
+import { BEAT_COLORS, BEAT_DISPLAY_ORDER, BEAT_NAMES, beatListProse, beatListQuoted } from "./beats";
 import { normalizeUrl } from "./exa";
 import { KV_CONFIGURED } from "./kv-config";
 import { escapeHtml } from "./html";
@@ -12,7 +13,7 @@ import type { Digest, DigestArticle } from "./summarize";
 import { DATA_FENCE, isSafeHttpUrl, sanitizeUntrusted } from "./summarize";
 import { callOpenRouterJson, isOpenRouterConfigured } from "./llm";
 
-const BEATS: Beat[] = ["AI Labs", "Vertical AI", "AI Infrastructure", "Physical AI"];
+const BEATS: Beat[] = BEAT_DISPLAY_ORDER;
 const WEEKLY_LATEST_KEY = "weekly:latest";
 const WEEKLY_ARCHIVE_INDEX_KEY = "weekly:archive:index";
 const WEEKLY_ARCHIVE_TTL = 180 * 24 * 60 * 60;
@@ -48,7 +49,7 @@ const WeeklyOutputSchema = z.object({
   weekTheme: z.string(),
   beatSummaries: z.array(
     z.object({
-      beat: z.enum(["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"]),
+      beat: z.enum(BEAT_NAMES),
       summary: z.string(),
       topStoryUrls: z.array(z.string()).default([]),
     }),
@@ -65,7 +66,7 @@ const WEEKLY_RESPONSE_SCHEMA: Schema = {
       items: {
         type: Type.OBJECT,
         properties: {
-          beat: { type: Type.STRING, enum: ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"] },
+          beat: { type: Type.STRING, enum: [...BEAT_NAMES] },
           summary: { type: Type.STRING },
           topStoryUrls: { type: Type.ARRAY, items: { type: Type.STRING } },
         },
@@ -86,7 +87,7 @@ const WEEKLY_JSON_SCHEMA: Record<string, unknown> = {
       items: {
         type: "object",
         properties: {
-          beat: { type: "string", enum: ["Physical AI", "AI Infrastructure", "AI Labs", "Vertical AI"] },
+          beat: { type: "string", enum: [...BEAT_NAMES] },
           summary: { type: "string" },
           topStoryUrls: { type: "array", items: { type: "string" } },
         },
@@ -163,7 +164,7 @@ export async function generateWeeklyDigest(
     })
     .join("\n\n");
 
-  const prompt = `Synthesize the week ending ${weekEnding} across Physical AI, AI Infrastructure, AI Labs, and Vertical AI.
+  const prompt = `Synthesize the week ending ${weekEnding} across ${beatListProse()}.
 
 Focus on where value is shifting or accruing across layers of the stack (models, compute/tooling, vertical apps, robotics). Name specific companies and concrete shifts; avoid hedges ("could", "may", "might", "potentially") and avoid generic filler.
 
@@ -175,7 +176,7 @@ ${contextBlock}
 Return JSON with:
 - "emailSubject": crisp Sunday subject under 65 chars naming the week's defining shift
 - "weekTheme": 2 to 3 plain sentences capturing the cross-stack pattern of the week
-- "beatSummaries": one entry per beat ("AI Labs", "Vertical AI", "AI Infrastructure", "Physical AI") with:
+- "beatSummaries": one entry per beat (${beatListQuoted()}) with:
   - "beat": exact beat name
   - "summary": 2 plain sentences on what shifted in that beat this week
   - "topStoryUrls": 2 to 3 exact URLs copied from the stories above for that beat`;
@@ -317,12 +318,6 @@ const TEXT_MID = "#585048";
 const TEXT_LOW = "#736B61";
 const ACCENT = "#1B3A6B";
 
-const BEAT_COLORS: Record<Beat, string> = {
-  "Physical AI":       "#1B3A6B",
-  "AI Infrastructure": "#0369a1",
-  "AI Labs":           "#6d28d9",
-  "Vertical AI":       "#065f46",
-};
 
 export function buildWeeklyEmailHtml(weekly: WeeklyDigest): string {
   const beatBlocks = weekly.beatSummaries.map(bs => {

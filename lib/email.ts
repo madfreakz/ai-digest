@@ -1,6 +1,7 @@
 import type { Digest, DigestArticle } from "./summarize";
 import { getSynthesisHero } from "./summarize";
 import type { Beat } from "./companies";
+import { BEAT_COLORS, BEAT_DISPLAY_ORDER } from "./beats";
 import { escapeHtml } from "./html";
 import { displayTitle, formatPublishedAt } from "./format";
 
@@ -20,12 +21,7 @@ const FOOTER_CLR = "#736B61"; // 4.9:1 on PAGE_BG (was #A8A098, 2.4:1)
 
 // Pill text is the color itself on a 9% tint of it: every pair is 4.8:1 or
 // better (the old category colors ran 2.0 to 3.8:1).
-const BEAT_COLORS: Record<Beat, string> = {
-  "Physical AI":       "#1B3A6B", // 9.5:1
-  "AI Infrastructure": "#0369a1", // 5.2:1
-  "AI Labs":           "#6d28d9", // 6.1:1
-  "Vertical AI":       "#065f46", // 6.6:1
-};
+// Beat colors live in lib/beats.ts (each is 4.8:1 or better on its own tint).
 
 const CATEGORY_COLORS: Record<string, string> = {
   Funding:      "#047857", // 4.8:1
@@ -146,7 +142,7 @@ export function firstSentence(text: string): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-const BEAT_ORDER: Beat[] = ["AI Labs", "Vertical AI", "AI Infrastructure", "Physical AI"];
+const BEAT_ORDER: Beat[] = BEAT_DISPLAY_ORDER;
 
 // One story per row, logo on the right (the news-app list pattern): the logo
 // lets the eye find a company before reading. Rows without a logo keep the
