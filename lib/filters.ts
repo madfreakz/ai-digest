@@ -117,6 +117,8 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   { reason: "roundup", re: new RegExp(`\\bnews,\\s+${MONTH}\\s+\\d{1,2}\\b`, "i") },
   // A date range in a headline ("November 23–27, 2026") marks a periodic issue.
   { reason: "roundup", re: new RegExp(`\\b${MONTH}\\s+\\d{1,2}\\s*[–-]\\s*\\d{1,2},?\\s+\\d{4}\\b`, "i") },
+  { reason: "roundup", re: /\b(?:deals?|funding|news)\s+tracker\b|\b(?:last|past)\s+(?:two|three|few|\d+)\s+weeks\b/i },
+  { reason: "roundup", re: /\b(?:funding|deals?|people)\s+news\b|\bfunding,\s+valuations\b/i },
   { reason: "landing page", re: /\bofficial site\b|\bnews (?:and|&) (?:product )?announcements\b/i },
   { reason: "model card", re: /^[\w.]+(?:-[\w.]+)*-\d+(?:\.\d+)?B(?:-A\d+(?:\.\d+)?B)?(?:-[\w.]+)*$/i },
 ];

@@ -1,0 +1,162 @@
+import { test, describe } from "node:test";
+import assert from "node:assert";
+import { BEAT_CAP, buildBeatFromPool, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
+import type { PoolEntry, PoolStore } from "../lib/harvest";
+import type { HarvestVerdict } from "../lib/jev-classify";
+import type { DigestArticle } from "../lib/summarize";
+import { RUBRIC_VERSION, BEAT_ARTICLE_FLOOR } from "../lib/summarize";
+import { retrievalMode } from "../lib/beat-digests";
+import type { Beat } from "../lib/beats";
+
+const NOW = new Date("2026-12-10T10:00:00Z");
+
+function verdict(meaningful: number, beat: Beat | null = "AI Labs"): HarvestVerdict {
+  return { shiftProbs: [1 - meaningful, 0, meaningful, 0], leverage: 0, valueTo: "none", beat, beatProbs: {} };
+}
+
+function entry(n: number, opts: { keep?: boolean; meaningful?: number; beat?: Beat | null; daysOld?: number; filtered?: string } = {}): PoolEntry {
+  const beat = opts.beat === undefined ? "AI Labs" : opts.beat;
+  const published = new Date(NOW.getTime() - (opts.daysOld ?? 0) * 86_400_000).toISOString();
+  return {
+    key: `https://ex.com/${n}`, url: `https://ex.com/${n}`, title: `Story ${n}`, source: "ex.com",
+    publishedAt: published, text: "body", ogImage: null, origin: "exa", hint: "AI Labs",
+    firstSeen: published, keep: opts.keep ?? true, beat,
+    jev: opts.filtered ? undefined : verdict(opts.meaningful ?? 0.8, beat), filtered: opts.filtered,
+  };
+}
+
+function digestArticle(url: string, title: string, beat: Beat = "Vertical AI"): DigestArticle {
+  return {
+    title, url, source: "ex.com", publishedAt: NOW.toISOString(), ogImage: null, beat, category: "General",
+    companyTags: [], summary: "s", bdRelevance: "b", relevanceScore: 3, impactScore: 3, impactReason: "r",
+    dealSignal: false, storyId: url,
+  };
+}
+
+function memoryStore(seed: Record<string, unknown> = {}): PoolStore & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>(Object.entries(seed));
+  return {
+    data,
+    get: async <T,>(k: string) => (data.has(k) ? (structuredClone(data.get(k)) as T) : null),
+    setex: async (k: string, _ttl: number, v: unknown) => { data.set(k, structuredClone(v)); return "OK"; },
+  };
+}
+
+/** Scores everything except titles in `exclude`; records each call's batch size. */
+function fakeScorer(exclude: Set<string> = new Set(), calls: number[] = []): Scorer {
+  return async (_beat, candidates) => {
+    calls.push(candidates.length);
+    return {
+      // The LLM's beat ("Vertical AI") must be overridden by Jev's routing.
+      enriched: candidates.filter(c => !exclude.has(c.title)).map(c => digestArticle(c.url, c.title)),
+      discoveredCompanies: [],
+      fallbackUsed: false,
+    };
+  };
+}
+
+const deps = (pool: PoolEntry[], store: PoolStore, scorer: Scorer) => ({
+  store, scorer, readPoolEntries: async () => pool, logos: async () => {},
+});
+
+describe("retrievalMode", () => {
+  test("only RETRIEVAL=harvest switches paths", () => {
+    assert.equal(retrievalMode({ RETRIEVAL: "harvest" }), "harvest");
+    assert.equal(retrievalMode({ RETRIEVAL: " Harvest " }), "harvest");
+    assert.equal(retrievalMode({ RETRIEVAL: "legacy" }), "legacy");
+    assert.equal(retrievalMode({}), "legacy");
+  });
+});
+
+describe("rankPoolSlice", () => {
+  test("splits the beat into kept and rest, ranked by P(meaningful+) minus an age penalty", () => {
+    const pool = [
+      entry(1, { meaningful: 0.9, daysOld: 5 }), // 0.65
+      entry(2, { meaningful: 0.75, daysOld: 0 }), // 0.75
+      entry(3, { keep: false, meaningful: 0.6 }),
+      entry(4, { beat: "Physical AI" }),
+      entry(5, { filtered: "roundup", keep: false }),
+    ];
+    const { kept, rest } = rankPoolSlice(pool, "AI Labs", NOW);
+    assert.deepEqual(kept.map(e => e.title), ["Story 2", "Story 1"]);
+    assert.deepEqual(rest.map(e => e.title), ["Story 3"]);
+  });
+});
+
+describe("buildBeatFromPool (Jev-only gate)", () => {
+  test("publishes Jev's picks whatever the LLM score, forces Jev's beat, and backfills to the floor", async () => {
+    const pool = [entry(1), entry(2), entry(3), ...[4, 5, 6, 7, 8].map(n => entry(n, { keep: false, meaningful: 0.5 - n / 100 }))];
+    const store = memoryStore();
+    const r = await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, store, fakeScorer(new Set(["Story 2"]))) });
+    // 2 kept survive (Story 2 excluded by the LLM), backfilled with the 4 best of the rest.
+    assert.equal(r.articles.length, BEAT_ARTICLE_FLOOR);
+    assert.equal(r.stats.backfilled, 4);
+    assert.ok(r.articles.every(a => a.beat === "AI Labs"));
+    assert.ok(!r.articles.some(a => a.title === "Story 2"));
+    assert.ok(!r.articles.some(a => a.title === "Story 8"));
+    const cache = store.data.get(scoresKey("AI Labs")) as ScoreCache;
+    assert.equal(cache["https://ex.com/2"].article, null);
+    assert.equal(cache["https://ex.com/1"].rubricVersion, RUBRIC_VERSION);
+  });
+
+  test("reuses cached scores on the next run, and re-scores after a rubric version change", async () => {
+    const pool = [1, 2, 3, 4, 5, 6].map(n => entry(n));
+    const store = memoryStore();
+    const calls: number[] = [];
+    await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, store, fakeScorer(new Set(), calls)) });
+    assert.deepEqual(calls, [6]);
+    const again = await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, store, fakeScorer(new Set(), calls)) });
+    assert.deepEqual(calls, [6]);
+    assert.equal(again.stats.newScores, 0);
+    assert.equal(again.articles.length, 6);
+
+    const stale = store.data.get(scoresKey("AI Labs")) as ScoreCache;
+    for (const k of Object.keys(stale)) stale[k].rubricVersion = "old";
+    store.data.set(scoresKey("AI Labs"), stale);
+    await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, store, fakeScorer(new Set(), calls)) });
+    assert.deepEqual(calls, [6, 6]);
+  });
+
+  test("caps the section at BEAT_CAP and scores at most cap + buffer in one run", async () => {
+    const pool = Array.from({ length: 25 }, (_, i) => entry(i, { meaningful: 0.99 - i / 100 }));
+    const calls: number[] = [];
+    const r = await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, memoryStore(), fakeScorer(new Set(), calls)) });
+    assert.equal(r.articles.length, BEAT_CAP);
+    assert.deepEqual(calls, [15]);
+    assert.ok(r.articles.some(a => a.title === "Story 0"));
+    assert.ok(!r.articles.some(a => a.title === "Story 14"));
+  });
+
+  test("drops cache entries that left the pool", async () => {
+    const store = memoryStore({
+      [scoresKey("AI Labs")]: { "https://gone.com/x": { rubricVersion: RUBRIC_VERSION, scoredAt: "x", article: null } },
+    });
+    await buildBeatFromPool("AI Labs", { now: NOW, deps: deps([1, 2, 3, 4, 5, 6].map(n => entry(n)), store, fakeScorer()) });
+    assert.equal((store.data.get(scoresKey("AI Labs")) as ScoreCache)["https://gone.com/x"], undefined);
+  });
+
+  test("throws when scoring fails and nothing is cached, so the old beat cache survives", async () => {
+    const failing: Scorer = async () => { throw new Error("503"); };
+    await assert.rejects(
+      buildBeatFromPool("AI Labs", { now: NOW, deps: deps([1, 2, 3, 4, 5, 6].map(n => entry(n)), memoryStore(), failing) }),
+      /scoring failed/,
+    );
+  });
+
+  test("falls back on cached scores when today's scoring fails", async () => {
+    const pool = [1, 2, 3, 4, 5, 6].map(n => entry(n));
+    const store = memoryStore();
+    await buildBeatFromPool("AI Labs", { now: NOW, deps: deps(pool, store, fakeScorer()) });
+    const failing: Scorer = async () => { throw new Error("503"); };
+    const r = await buildBeatFromPool("AI Labs", { now: NOW, deps: deps([...pool, entry(7)], store, failing) });
+    assert.equal(r.articles.length, 6);
+    assert.equal(r.stats.failedBatches, 1);
+  });
+
+  test("throws a recognizable error when the beat has nothing classified", async () => {
+    await assert.rejects(
+      buildBeatFromPool("AI Labs", { now: NOW, deps: deps([entry(1, { beat: "Physical AI" })], memoryStore(), fakeScorer()) }),
+      /no classified pool entries/,
+    );
+  });
+});

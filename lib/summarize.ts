@@ -150,8 +150,13 @@ const SCORING_LITE_THINKING_BUDGET = 512;
 // gate, we top up with the next most-relevant recent articles from the SAME beat
 // (post-dedup) so each beat still reads with substance. It is a floor, not a
 // quota: a beat that genuinely produced fewer real articles shows what it has.
-const BEAT_ARTICLE_FLOOR = 6;
-const SCORING_BATCH_LIMIT = 15;
+export const BEAT_ARTICLE_FLOOR = 6;
+export const SCORING_BATCH_LIMIT = 15;
+
+// Bump on ANY change to the scoring prompt, rubric or schema. The harvest path
+// caches each article's score for up to a week and re-scores entries whose
+// cached version differs, so a rubric edit takes effect the next beat run.
+export const RUBRIC_VERSION = "2026-12-07.1";
 const PRE_SCREEN_POOL_SIZE = 45;
 
 // Rank candidate articles deterministically before capping to the Gemini batch
@@ -487,40 +492,27 @@ Return JSON { "keepIndices": [0, 3, ...] } with at most ${limit} unique 0-based 
   }
 }
 
-export async function summarizeBeat(
+interface ScoredCandidates {
+  enriched: DigestArticle[]; // excluded-industry and non-http(s) items already dropped
+  parsed: z.infer<typeof ToolOutputSchema>;
+  fallbackUsed: boolean;
+  modelUsed: string;
+}
+
+// The scoring LLM call: prose (summary, "So What?"), scores, tags, exclusion.
+// Shared by the legacy per-beat path (summarizeBeat) and the harvest pool path
+// (scorePoolBeat). Throws on total failure; never returns empty on error.
+export async function scoreCandidates(
   beat: Beat,
-  articles: ExaArticle[],
+  candidates: ExaArticle[],
   ai: GoogleGenAI | null,
   modelName: string,
   opts: { baseDelayMs?: number } = {},
-): Promise<SummarizeBeatResult> {
-  if (articles.length === 0) return { articles: [], discoveredCompanies: [] };
-
-  const { kept: prefiltered, dropped } = filterNoisyArticles(articles);
-  if (dropped.length > 0) {
-    console.log(`[filter] ${beat} - dropped ${dropped.length} noisy/excluded items (${dropped.map(d => d.reason).join(", ")})`);
-  }
-  if (prefiltered.length === 0) return { articles: [], discoveredCompanies: [] };
-
+  lookup: ExaArticle[] = candidates,
+): Promise<ScoredCandidates> {
   const companyContext = getCompanyContext(beat);
   const allCompanyNames = await getCompanyNames();
   const companyNames = allCompanyNames.join(", ");
-
-  // Jev shadow run (lib/jev-shadow.ts): ask Jev about the same ~45-article pool
-  // the pre-screen sees, concurrently with pre-screen + scoring. Logged only;
-  // never affects what this beat publishes. Off unless enabled and in-window.
-  const shadowInputs: JevArticleInput[] = isJevShadowEnabled()
-    ? selectArticlesForScoring(prefiltered, PRE_SCREEN_POOL_SIZE).map(a => ({
-        url: normalizeUrl(a.url),
-        title: sanitizeUntrusted(a.title, 300) || "Untitled",
-        source: sanitizeUntrusted(a.source, 120) || "unknown",
-        publishedAt: a.publishedAt,
-        excerpt: sanitizeUntrusted(a.text, 800),
-      }))
-    : [];
-  const shadowJev = shadowInputs.length > 0 ? scoreWithJev(beat, shadowInputs) : null;
-
-  const candidates = await preScreenArticlesForScoring(beat, prefiltered, ai, SCORING_BATCH_LIMIT);
 
   // Untrusted fields (title/url/source/text come straight from scraped web
   // pages) are sanitized and wrapped in an unguessable fence. The model is told
@@ -679,7 +671,7 @@ Also return discoveredCompanies: for any company in these articles that is NOT i
 
   console.log(`[gemini] ${beat} - parsed ${parsed.articles.length} articles, ${parsed.discoveredCompanies.length} discovered companies`);
 
-  const exaByUrl = new Map(articles.map(a => [normalizeUrl(a.url), a]));
+  const exaByUrl = new Map(lookup.map(a => [normalizeUrl(a.url), a]));
 
   const enriched = parsed.articles
     .filter(a => !a.excludedIndustry)
@@ -713,6 +705,42 @@ Also return discoveredCompanies: for any company in these articles that is NOT i
       console.warn(`[gemini] ${beat} - dropped article with non-http(s) URL: ${a.url.slice(0, 80)}`);
       return false;
     });
+
+  return { enriched, parsed: parsed!, fallbackUsed, modelUsed };
+}
+
+export async function summarizeBeat(
+  beat: Beat,
+  articles: ExaArticle[],
+  ai: GoogleGenAI | null,
+  modelName: string,
+  opts: { baseDelayMs?: number } = {},
+): Promise<SummarizeBeatResult> {
+  if (articles.length === 0) return { articles: [], discoveredCompanies: [] };
+
+  const { kept: prefiltered, dropped } = filterNoisyArticles(articles);
+  if (dropped.length > 0) {
+    console.log(`[filter] ${beat} - dropped ${dropped.length} noisy/excluded items (${dropped.map(d => d.reason).join(", ")})`);
+  }
+  if (prefiltered.length === 0) return { articles: [], discoveredCompanies: [] };
+
+  // Jev shadow run (lib/jev-shadow.ts): ask Jev about the same ~45-article pool
+  // the pre-screen sees, concurrently with pre-screen + scoring. Logged only;
+  // never affects what this beat publishes. Off unless enabled and in-window.
+  const shadowInputs: JevArticleInput[] = isJevShadowEnabled()
+    ? selectArticlesForScoring(prefiltered, PRE_SCREEN_POOL_SIZE).map(a => ({
+        url: normalizeUrl(a.url),
+        title: sanitizeUntrusted(a.title, 300) || "Untitled",
+        source: sanitizeUntrusted(a.source, 120) || "unknown",
+        publishedAt: a.publishedAt,
+        excerpt: sanitizeUntrusted(a.text, 800),
+      }))
+    : [];
+  const shadowJev = shadowInputs.length > 0 ? scoreWithJev(beat, shadowInputs) : null;
+
+  const candidates = await preScreenArticlesForScoring(beat, prefiltered, ai, SCORING_BATCH_LIMIT);
+
+  const { enriched, parsed, fallbackUsed, modelUsed } = await scoreCandidates(beat, candidates, ai, modelName, opts, articles);
 
   const deduped = deduplicateBySource(enriched);
   if (deduped.length < enriched.length) {
@@ -760,7 +788,7 @@ Also return discoveredCompanies: for any company in these articles that is NOT i
   };
 }
 
-function deduplicateBySource(articles: DigestArticle[]): DigestArticle[] {
+export function deduplicateBySource(articles: DigestArticle[]): DigestArticle[] {
   // Pass 1: collapse exact-URL duplicates. Gemini sometimes returns the same
   // article URL multiple times in one scoring call with different storyIds
   // (e.g. "hark-series-a" + "hark-series-a-funding"). storyId grouping alone
@@ -811,7 +839,7 @@ function deduplicateBySource(articles: DigestArticle[]): DigestArticle[] {
   return result;
 }
 
-async function fetchCompanyLogos(articles: DigestArticle[]): Promise<void> {
+export async function fetchCompanyLogos(articles: DigestArticle[]): Promise<void> {
   // 1. Try KV pre-cache first (populated by /api/admin/prefetch-logos)
   if (KV_CONFIGURED) {
     try {
@@ -1010,6 +1038,14 @@ export interface GenerateDigestResult {
   digest: Digest;
   discoveredCompanies: DiscoveredCompanyResult[];
   fallbackUsed?: boolean;
+}
+
+/** The scoring client the per-beat paths use: OpenRouter when configured, else Gemini direct. */
+export function createScoringClient(): { ai: GoogleGenAI | null; modelName: string } {
+  return {
+    ai: isOpenRouterConfigured() ? null : new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY! }),
+    modelName: GEMINI_MODEL,
+  };
 }
 
 export async function generateDigest(articles: ExaArticle[], beatFilter?: Beat): Promise<GenerateDigestResult> {

@@ -11,6 +11,7 @@ import { getEffectivePriority } from "./sources";
 import { dropBrokenOgImages } from "./og-images";
 import { fetchBeatRssArticles } from "./rss";
 import { sendOpsAlert } from "./alerts";
+import { buildBeatFromPool } from "./harvest-score";
 import type { LeadExclusion } from "./summarize";
 
 interface BeatCacheMetadata {
@@ -154,36 +155,79 @@ async function storeDiscoveredCompanies(discovered: DiscoveredCompanyResult[]): 
   console.log(`[discovered] Stored ${filtered.length} discovered companies (${phantomCandidates} phantom-candidate, implausible domain)`);
 }
 
+// Legacy retrieval: per-beat Exa search + VC + RSS, then pre-screen and score.
+async function buildBeatLegacy(beat: Beat): Promise<{
+  beatDigest: Digest;
+  discoveredCompanies: DiscoveredCompanyResult[];
+  fallbackUsed: boolean;
+}> {
+  const [beatArticles, vcArticles, rssArticles] = await Promise.all([
+    fetchBeatNews(beat),
+    mergeVcArticles(beat),
+    fetchBeatRssArticles(beat),
+  ]);
+
+  const seenUrls = new Set(beatArticles.map(a => normalizeUrl(a.url)));
+  const mergedArticles = [...beatArticles];
+  for (const vc of vcArticles) {
+    const normalized = normalizeUrl(vc.url);
+    if (!seenUrls.has(normalized)) {
+      seenUrls.add(normalized);
+      mergedArticles.push({ ...vc, beatHint: beat });
+    }
+  }
+  let rssAdded = 0;
+  for (const rss of rssArticles) {
+    const normalized = normalizeUrl(rss.url);
+    if (!seenUrls.has(normalized)) {
+      seenUrls.add(normalized);
+      mergedArticles.push({ ...rss, beatHint: beat });
+      rssAdded++;
+    }
+  }
+  console.log(`[beat-digests] ${beat} - fetched ${beatArticles.length} beat + ${vcArticles.length} VC + ${rssAdded} unique RSS articles`);
+
+  const { digest: beatDigest, discoveredCompanies, fallbackUsed } = await generateBeatDigest(mergedArticles, beat);
+  console.log(`[beat-digests] ${beat} - generateBeatDigest returned ${beatDigest.articles.length} articles`);
+  return { beatDigest, discoveredCompanies, fallbackUsed: Boolean(fallbackUsed) };
+}
+
+// RETRIEVAL=harvest reads the beat from the harvest pool (lib/harvest-score.ts).
+// Any other value, or unset, keeps the legacy path. If the pool has nothing for
+// the beat (harvest down for a week), fall back to legacy and alert.
+export function retrievalMode(env: Record<string, string | undefined> = process.env): "harvest" | "legacy" {
+  return (env.RETRIEVAL ?? "").trim().toLowerCase() === "harvest" ? "harvest" : "legacy";
+}
+
+async function buildBeat(beat: Beat): Promise<{
+  beatDigest: Digest;
+  discoveredCompanies: DiscoveredCompanyResult[];
+  fallbackUsed: boolean;
+}> {
+  if (retrievalMode() !== "harvest") return buildBeatLegacy(beat);
+  try {
+    const r = await buildBeatFromPool(beat);
+    return {
+      beatDigest: { articles: r.articles, generatedAt: new Date().toISOString() },
+      discoveredCompanies: r.discoveredCompanies,
+      fallbackUsed: r.fallbackUsed,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/no classified pool entries/.test(msg)) throw err;
+    void sendOpsAlert(`harvest-empty-beat-${beat}`, `Harvest pool empty for ${beat}; used legacy retrieval`, [
+      `Beat: ${beat}`,
+      `Error: ${msg}`,
+      "Check /api/harvest. RETRIEVAL=legacy in Vercel rolls back fully.",
+    ]);
+    return buildBeatLegacy(beat);
+  }
+}
+
 export async function cacheBeatArticles(beat: Beat): Promise<DigestArticle[]> {
   try {
-    const [beatArticles, vcArticles, rssArticles] = await Promise.all([
-      fetchBeatNews(beat),
-      mergeVcArticles(beat),
-      fetchBeatRssArticles(beat),
-    ]);
-
-    const seenUrls = new Set(beatArticles.map(a => normalizeUrl(a.url)));
-    const mergedArticles = [...beatArticles];
-    for (const vc of vcArticles) {
-      const normalized = normalizeUrl(vc.url);
-      if (!seenUrls.has(normalized)) {
-        seenUrls.add(normalized);
-        mergedArticles.push({ ...vc, beatHint: beat });
-      }
-    }
-    let rssAdded = 0;
-    for (const rss of rssArticles) {
-      const normalized = normalizeUrl(rss.url);
-      if (!seenUrls.has(normalized)) {
-        seenUrls.add(normalized);
-        mergedArticles.push({ ...rss, beatHint: beat });
-        rssAdded++;
-      }
-    }
-    console.log(`[beat-digests] ${beat} - fetched ${beatArticles.length} beat + ${vcArticles.length} VC + ${rssAdded} unique RSS articles`);
-
-    const { digest: beatDigest, discoveredCompanies, fallbackUsed } = await generateBeatDigest(mergedArticles, beat);
-    console.log(`[beat-digests] ${beat} - generateBeatDigest returned ${beatDigest.articles.length} articles`);
+    const { beatDigest, discoveredCompanies, fallbackUsed } = await buildBeat(beat);
+    console.log(`[beat-digests] ${beat} - ${retrievalMode()} path returned ${beatDigest.articles.length} articles`);
     if (fallbackUsed) {
       void sendOpsAlert(
         `beat-fallback-${beat}`,

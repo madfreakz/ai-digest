@@ -28,6 +28,8 @@ const NOISE = [
   "Robot Technologies: News and Product Announcements",
   "AliceAI-Foundation-80B-A3B-Base",
   "Microsoft AI",
+  "AI funding and deals tracker: the last two weeks · Ai Lately",
+  "AI funding, valuations and people news: who pays for the race | The Super Intelligence Newsletter",
 ];
 const STORIES = [
   "Salesforce and Microsoft Unveil Copilotforce, Embedding CRM Workflows Inside Copilot",
