@@ -83,6 +83,19 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Oracle signs AI capacity deal tied to patients data platform"), false);
   });
 
+  test("physical AI common-word names need a company cue (2026-12-07 refresh)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    assert.equal(keep("Odyssey ransomware gang hits hospital"), true);
+    assert.equal(keep("Honda Odyssey recall tied to infotainment malware and robot-assist flaw"), true);
+    assert.equal(keep("World model startup Odyssey adds ransomware detection to robot simulations"), false);
+    assert.equal(keep("Researchers trap atoms to build ransomware-proof keys"), true);
+    assert.equal(keep("Kalanick's Atoms buys mining robot maker after ransomware hit"), false);
+    assert.equal(keep("Prometheus exporter flaw exposes servers to ransomware"), true);
+    assert.equal(keep("Bezos-backed Prometheus hires former cybersecurity chief"), false);
+    assert.equal(keep("Startups stretch runway as ransomware costs climb"), true);
+    assert.equal(keep("Runway world model adds malware filter for generated scenes"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());

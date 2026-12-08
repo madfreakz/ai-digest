@@ -113,6 +113,8 @@ export const DOMAIN_ALIASES: Record<string, string> = {
 };
 
 export const COMPANIES: TrackedCompany[] = [
+  // Audit 2026-12-07: Covariant cut to tier 3 (founders and model license went to
+  // Amazon in 2024); Sarcos dropped (renamed Palladyne AI, left robot hardware).
   // ── Physical AI — tier 1 ──────────────────────────────────────────────────
   { name: "Physical Intelligence", beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "technology_dependency"], vcBacked: ["Sequoia", "Lux Capital"],           addedAt: "2024-01-01", domain: "physicalintelligence.com" },
   { name: "Figure AI",             beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["Microsoft", "Bezos Expeditions"],  addedAt: "2024-01-01", domain: "figure.ai" },
@@ -123,7 +125,7 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Apptronik",             beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["Google"],                          addedAt: "2024-01-01", domain: "apptronik.com" },
   { name: "Unitree",               beat: "Physical AI", tier: 1, dealVector: ["competitive_threat", "potential_customer"],    vcBacked: [],                                  addedAt: "2024-01-01", domain: "unitree.com" },
   { name: "Sanctuary AI",          beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["SoftBank"],                        addedAt: "2024-01-01", domain: "sanctuaryai.com" },
-  { name: "Covariant",             beat: "Physical AI", tier: 1, dealVector: ["technology_dependency", "strategic_partner"],  vcBacked: ["Bessemer", "Radical Ventures"],    addedAt: "2024-01-01", domain: "covariant.ai" },
+  { name: "Covariant",             beat: "Physical AI", tier: 3, dealVector: ["technology_dependency", "strategic_partner"],  vcBacked: ["Bessemer", "Radical Ventures"],    addedAt: "2024-01-01", domain: "covariant.ai" },
   { name: "Genesis AI",            beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["Eclipse Ventures", "Khosla Ventures"], addedAt: "2024-01-01", domain: "genesis.ai" },
   { name: "Mind Robotics",         beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["Andreessen Horowitz", "Accel"],    addedAt: "2024-01-01", domain: "mindrobotics.com" },
   { name: "Bedrock Robotics",      beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: ["Eclipse Ventures"],                addedAt: "2024-01-01", domain: "bedrockrobotics.com" },
@@ -146,7 +148,6 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Symbotic",          beat: "Physical AI", tier: 2, dealVector: ["potential_customer", "competitive_threat"],   vcBacked: [],                    addedAt: "2024-01-01" },
   { name: "Nuro",              beat: "Physical AI", tier: 2, dealVector: ["potential_customer", "strategic_partner"],    vcBacked: ["GV", "NVIDIA"],      addedAt: "2026-05-18", domain: "nuro.ai" },
   { name: "Foxglove",          beat: "Physical AI", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Eclipse Ventures"],  addedAt: "2026-05-18", domain: "foxglove.dev" },
-  { name: "Sarcos",            beat: "Physical AI", tier: 3, dealVector: ["strategic_partner"],                         vcBacked: [],                    addedAt: "2024-01-01" },
   // Physical AI — new additions (2026-05-21)
   { name: "Sunday Robotics",  beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: [],                    addedAt: "2026-05-21", domain: "sundayrobotics.com" },
   { name: "Zipline",          beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: [],                    addedAt: "2026-05-21", domain: "flyzipline.com" },
@@ -345,6 +346,40 @@ export const COMPANIES: TrackedCompany[] = [
   // Enterprise agents: incumbent agent platforms competing with M365 Copilot. v2 beat: Enterprise Agents.
   { name: "Salesforce", beat: "Vertical AI", tier: 1, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-07", domain: "salesforce.com" },
   { name: "ServiceNow", beat: "Vertical AI", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "servicenow.com" },
+  // ── Physical AI refresh (2026-12-07) ───────────────────────────────────
+  // 2026 money moved from robot bodies to robot brains and world models.
+  // Defense autonomy (Anduril, Shield AI, Helsing, Saronic) left out on purpose:
+  // the defense exclusion would be bypassed by a tracked name.
+  // World models and robot brains
+  { name: "Odyssey", beat: "Physical AI", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Natural Capital", "Amazon", "GV", "AMD Ventures"], addedAt: "2026-12-07", domain: "odyssey.systems",
+    titlePattern: /^(?=.*\bodyssey\b)(?=.*\b(?:world[- ]models?|simulat\w*|trainium|oliver cameron|robot\w*|ai (?:lab|startup)|starchild)\b)(?!.*\bhonda\b)/i },
+  { name: "General Intuition", beat: "Physical AI", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Khosla Ventures"], addedAt: "2026-12-07" },
+  { name: "Prometheus", beat: "Physical AI", tier: 1, dealVector: ["potential_customer", "strategic_partner"], vcBacked: ["Bezos Expeditions"], addedAt: "2026-12-07",
+    titlePattern: /^(?=.*\bprometheus\b)(?=.*\b(?:bezos|bajaj|physical ai|industrial ai|general engineer)\b)/i },
+  { name: "FieldAI", beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-07", domain: "fieldai.com",
+    titlePattern: /\bfield ?ai\b/i },
+  { name: "Embo", beat: "Physical AI", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["a16z"], addedAt: "2026-12-07" },
+  { name: "Rhoda AI", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-07" },
+  { name: "Dyna Robotics", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["CRV", "First Round Capital"], addedAt: "2026-12-07" },
+  { name: "Walden Robotics", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Toyota", "NVIDIA"], addedAt: "2026-12-07", domain: "waldenrobotics.com" },
+  // Industrial, humanoid and home robots
+  { name: "Atoms", beat: "Physical AI", tier: 1, dealVector: ["potential_customer", "strategic_partner"], vcBacked: ["a16z", "Uber"], addedAt: "2026-12-07", domain: "atoms.co",
+    titlePattern: /^(?=.*\b(?:Atoms|ATOMS)\b)(?=.*\b(?:Kalanick|a16z|Andreessen|[Pp]hysical AI|[Rr]obot\w*|Pronto|[Mm]ining)\b)/ },
+  { name: "NEURA Robotics", beat: "Physical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Tether", "Amazon", "NVIDIA", "Qualcomm"], addedAt: "2026-12-07", domain: "neura-robotics.com",
+    titlePattern: /\bneura(?: robotics)?\b/i },
+  { name: "Agile Robots", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["SoftBank"], addedAt: "2026-12-07", domain: "agile-robots.com" },
+  { name: "The Bot Company", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Greenoaks", "Spark Capital"], addedAt: "2026-12-07", domain: "bot.co",
+    titlePattern: /\b(?:the )?bot company\b|\bbot\.co\b/i },
+  { name: "UBTECH Robotics", beat: "Physical AI", tier: 2, dealVector: ["competitive_threat", "potential_customer"], vcBacked: [], addedAt: "2026-12-07",
+    titlePattern: /\bubtech\b/i },
+  { name: "Galbot", beat: "Physical AI", tier: 2, dealVector: ["competitive_threat", "potential_customer"], vcBacked: [], addedAt: "2026-12-07" },
+  { name: "EngineAI", beat: "Physical AI", tier: 2, dealVector: ["competitive_threat", "potential_customer"], vcBacked: [], addedAt: "2026-12-07" },
+  // Autonomy and delivery
+  { name: "Zoox", beat: "Physical AI", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Amazon"], addedAt: "2026-12-07", domain: "zoox.com" },
+  { name: "Serve Robotics", beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Uber", "NVIDIA"], addedAt: "2026-12-07", domain: "serverobotics.com" },
+  // World model with a video-generation business. v2 beat: Models & Labs (legacy map).
+  { name: "Runway", beat: "AI Labs", tier: 2, dealVector: ["competitive_threat", "technology_dependency"], vcBacked: ["General Atlantic", "NVIDIA"], addedAt: "2026-12-07", domain: "runwayml.com",
+    titlePattern: /^(?=.*\brunway(?:ml)?\b)(?=.*\b(?:world models?|gwm|gen-\d|video (?:model|generat\w*)|ai video|aleph)\b)/i },
 ];
 
 export function getStaticCompanyNames(beat?: Beat): string[] {
