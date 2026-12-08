@@ -189,6 +189,7 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Decart: "Models & Labs",
   Salesforce: "Enterprise Agents",
   ServiceNow: "Enterprise Agents",
+  SpaceX: "Compute",
   CoreWeave: "Compute",
   Lambda: "Compute",
   Crusoe: "Compute",
