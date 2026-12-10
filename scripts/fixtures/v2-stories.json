@@ -2,9 +2,9 @@
   {
     "id": "lovable-deploy-azure",
     "group": "msft",
-    "beat": "Agentic Dev",
+    "beat": "Cloud & Hosting",
     "alsoOk": [
-      "Cloud & Hosting"
+      "Agentic Dev"
     ],
     "cloudInSoWhat": true,
     "hostingDeal": {
@@ -20,9 +20,9 @@
   {
     "id": "replit-byoc",
     "group": "msft",
-    "beat": "Agentic Dev",
+    "beat": "Cloud & Hosting",
     "alsoOk": [
-      "Cloud & Hosting"
+      "Agentic Dev"
     ],
     "cloudInSoWhat": true,
     "hostingDeal": {
@@ -100,9 +100,9 @@
   {
     "id": "v0-aws-databases",
     "group": "msft",
-    "beat": "Agentic Dev",
+    "beat": "Cloud & Hosting",
     "alsoOk": [
-      "Cloud & Hosting"
+      "Agentic Dev"
     ],
     "cloudInSoWhat": true,
     "hostingDeal": {

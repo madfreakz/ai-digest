@@ -23,7 +23,12 @@ export const VALUE_TO = [
 ] as const;
 export type ValueTo = (typeof VALUE_TO)[number];
 
-export const HOSTING_DOORS = ["default-hosting", "customer-cloud", "marketplace", "data-layer"] as const;
+export const HOSTING_DOORS = ["default-hosting", "customer-cloud", "marketplace", "data-layer", "sandbox", "auth-backend"] as const;
+
+// Second ledger track: agents and tools plugging into developer platforms
+// (GitHub, Copilot, VS Code, GitLab, JetBrains), the Copilot side of the
+// builders <-> platforms view.
+export const DEV_INTEGRATION_KINDS = ["agent-in-platform", "tool-connector", "platform-in-partner"] as const;
 
 const CATEGORIES = ["Funding", "Product", "AI/Models", "Partnerships", "Hiring", "General"] as const;
 
@@ -31,6 +36,12 @@ const HostingDealSchema = z.object({
   builder: z.string(),
   cloud: z.string(),
   door: z.enum(HOSTING_DOORS),
+});
+
+const DevIntegrationSchema = z.object({
+  partner: z.string(),
+  platform: z.string(),
+  kind: z.enum(DEV_INTEGRATION_KINDS),
 });
 
 export const ArticleV2Schema = z.object({
@@ -44,6 +55,7 @@ export const ArticleV2Schema = z.object({
   bdRelevance: z.string(), // the "So what?" line; field name kept to avoid churn in KV and the UI
   valueTo: z.enum(VALUE_TO),
   hostingDeal: HostingDealSchema.nullish(),
+  devIntegration: DevIntegrationSchema.nullish(),
   relevanceScore: z.number().int().min(1).max(10),
   impactScore: z.number().int().min(1).max(10),
   impactReason: z.string(),
@@ -80,6 +92,15 @@ const ARTICLES_V2_JSON_SCHEMA: Record<string, unknown> = {
               door: { type: "string", enum: [...HOSTING_DOORS] },
             },
             required: ["builder", "cloud", "door"],
+          },
+          devIntegration: {
+            type: "object",
+            properties: {
+              partner: { type: "string" },
+              platform: { type: "string" },
+              kind: { type: "string", enum: [...DEV_INTEGRATION_KINDS] },
+            },
+            required: ["partner", "platform", "kind"],
           },
           relevanceScore: { type: "integer" },
           impactScore: { type: "integer" },
@@ -156,7 +177,8 @@ For each article:
   - "Halving API prices on its mid-tier model squeezes rival labs' margins and turns model choice into a price decision for app builders."
   - "A multi-site warehouse deal moves humanoid value from pilots to fleet software, where integrators and robot makers now compete for the control plane."
 - valueTo: where value moves because of this story: labs | compute | cloud_hosting | dev_tools_builders | enterprise_apps | incumbent_platforms | open_source | physical | none
-- hostingDeal: ONLY when the article reports an AI app builder or coding agent making an arrangement with a cloud or data platform about where its apps run or store data. builder = the builder or agent, cloud = the cloud or platform, door = default-hosting (the builder's own published apps run there) | customer-cloud (enterprises deploy into their own subscription) | marketplace (sold or procured through a cloud marketplace) | data-layer (a database or storage default). Omit the field otherwise.
+- hostingDeal: ONLY when the article reports a third-party AI app builder or coding agent (for example Lovable, Replit, Bolt, v0, Cursor) making an arrangement with a separate cloud or data platform about where its apps run or store data, including committing to a cloud as its main infrastructure partner. A cloud launching or retiring its own service is NOT a hostingDeal, and neither is an enterprise software vendor's integration. builder = the builder or agent, cloud = the cloud or platform, door = default-hosting (the builder's own published apps run there) | customer-cloud (enterprises deploy into their own subscription) | marketplace (sold or procured through a cloud marketplace) | data-layer (a database or storage default) | sandbox (where generated code runs while it is built or tested) | auth-backend (an auth or backend platform default). Omit the field otherwise.
+- devIntegration: ONLY when the article reports an agent, tool or company integrating with a developer platform (GitHub, GitHub Copilot, VS Code, GitLab, JetBrains and similar). partner = the company plugging in, platform = the developer platform, kind = agent-in-platform (a third-party coding agent runs inside the platform, for example in GitHub Agent HQ) | tool-connector (a connector, extension or MCP server that lets the platform's agent use the partner's product) | platform-in-partner (the platform's own agent runs inside the partner's product, for example Copilot in another editor). Omit the field otherwise.
 - relevanceScore (1-10): importance for understanding stack shifts. 9-10 = a major model, compute, or distribution shift; a change in where AI-built apps are deployed or hosted by default; an agent runtime, sandbox, or data-layer launch by a major platform; a lab and cloud distribution or capacity shift; a pricing move by a leading coding agent. 7-8 = notable enterprise adoption or a strategic round over $50M. 5 or below = routine funding, a minor update, or PR.
 - impactScore (1-10): structural industry significance (10 = paradigm shift, 1 = minor update)
 - impactReason: 1 sentence explaining impactScore
@@ -167,6 +189,19 @@ For each article:
 Skip pure opinion pieces, roundups, and articles unrelated to AI.
 
 Return ONLY a JSON object with the key "articles".`;
+}
+
+/**
+ * Structured output sometimes returns the optional ledger objects with blank
+ * names (seen on compute stories). A ledger entry without both names is noise:
+ * drop it so the weekly ledger only counts real arrangements. Pure.
+ */
+export function normalizeLedgerFields(a: ArticleV2): ArticleV2 {
+  const filled = (x?: string) => !!x && x.trim().length > 0;
+  const out = { ...a };
+  if (out.hostingDeal && !(filled(out.hostingDeal.builder) && filled(out.hostingDeal.cloud))) out.hostingDeal = null;
+  if (out.devIntegration && !(filled(out.devIntegration.partner) && filled(out.devIntegration.platform))) out.devIntegration = null;
+  return out;
 }
 
 /** Score candidates with the v2 rules (OpenRouter scoring slot). Throws on total failure. */
@@ -187,7 +222,7 @@ export async function scoreCandidatesV2(
     baseDelayMs: opts.baseDelayMs ?? 3000,
   });
   return {
-    articles: res.data.articles.map(a => ({ ...a, bdRelevance: cleanSoWhat(a.bdRelevance) })),
+    articles: res.data.articles.map(a => normalizeLedgerFields({ ...a, bdRelevance: cleanSoWhat(a.bdRelevance) })),
     modelUsed: res.modelUsed,
   };
 }

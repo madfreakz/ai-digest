@@ -143,7 +143,9 @@ async function main() {
     if (f.hostingDeal) {
       dealsTotal++;
       const hd = a.hostingDeal;
-      const match = (x: string, y: string) => x.toLowerCase().includes(y.toLowerCase()) || y.toLowerCase().includes(x.toLowerCase());
+      const ALIASES: Record<string, string> = { "amazon web services": "aws", "microsoft azure": "azure", "google cloud platform": "google cloud" };
+      const norm = (x: string) => { const l = x.toLowerCase(); return Object.entries(ALIASES).reduce((acc, [k, v]) => acc.replace(k, v), l); };
+      const match = (x: string, y: string) => norm(x).includes(norm(y)) || norm(y).includes(norm(x));
       const ok = !!hd && match(hd.builder, f.hostingDeal.builder) && match(hd.cloud, f.hostingDeal.cloud);
       if (ok) dealsOk++;
       deal += ok ? " ok" : " **wrong**";

@@ -29,14 +29,14 @@ export interface FixtureSpec {
 }
 
 const SPECS: FixtureSpec[] = [
-  { id: "lovable-deploy-azure", query: "Lovable Deploy on Azure private preview enterprise", after: "2026-10-10", before: "2026-10-25", group: "msft", beat: "Agentic Dev", alsoOk: ["Cloud & Hosting"], cloudInSoWhat: true, hostingDeal: { builder: "Lovable", cloud: "Azure" } },
-  { id: "replit-byoc", query: "Replit bring your own cloud Azure Google Cloud AWS", after: "2026-10-10", before: "2026-10-25", group: "msft", beat: "Agentic Dev", alsoOk: ["Cloud & Hosting"], cloudInSoWhat: true, hostingDeal: { builder: "Replit", cloud: "Azure" } },
+  { id: "lovable-deploy-azure", query: "Lovable Deploy on Azure private preview enterprise", after: "2026-10-10", before: "2026-10-25", group: "msft", beat: "Cloud & Hosting", alsoOk: ["Agentic Dev"], cloudInSoWhat: true, hostingDeal: { builder: "Lovable", cloud: "Azure" } },
+  { id: "replit-byoc", query: "Replit bring your own cloud Azure Google Cloud AWS", after: "2026-10-10", before: "2026-10-25", group: "msft", beat: "Cloud & Hosting", alsoOk: ["Agentic Dev"], cloudInSoWhat: true, hostingDeal: { builder: "Replit", cloud: "Azure" } },
   { id: "aca-sandboxes", query: "Azure Container Apps Sandboxes public preview", after: "2026-05-25", before: "2026-06-20", group: "msft", beat: "Cloud & Hosting", cloudInSoWhat: true },
   { id: "github-spark-retired", query: "GitHub Spark retirement no new apps", after: "2026-06-01", before: "2026-08-15", group: "msft", beat: "Agentic Dev", cloudInSoWhat: true },
   { id: "neon-azure-retired", query: "Neon Azure Native Integration retired new projects", after: "2026-01-15", before: "2026-03-15", group: "msft", beat: "Cloud & Hosting", cloudInSoWhat: true },
   { id: "ignite-microsoft-iq", query: "Microsoft IQ generally available Ignite Work IQ Foundry IQ", after: "2026-11-10", before: "2026-11-25", group: "msft", beat: "Enterprise Agents", cloudInSoWhat: true },
   { id: "lovable-google-cloud", query: "Lovable Google Cloud multi-year agreement", after: "2026-05-25", before: "2026-07-10", group: "msft", beat: "Cloud & Hosting", alsoOk: ["Agentic Dev"], cloudInSoWhat: true, hostingDeal: { builder: "Lovable", cloud: "Google Cloud" } },
-  { id: "v0-aws-databases", query: "v0 Vercel AWS databases provision", after: "2026-01-01", before: "2026-12-01", group: "msft", beat: "Agentic Dev", alsoOk: ["Cloud & Hosting"], cloudInSoWhat: true, hostingDeal: { builder: "v0", cloud: "AWS" } },
+  { id: "v0-aws-databases", query: "v0 Vercel AWS databases provision", after: "2026-01-01", before: "2026-12-01", group: "msft", beat: "Cloud & Hosting", alsoOk: ["Agentic Dev"], cloudInSoWhat: true, hostingDeal: { builder: "v0", cloud: "AWS" } },
   { id: "coreweave-loan", query: "Morgan Stanley MUFG arrange $4.5B loan CoreWeave", after: "2026-11-15", before: "2026-12-06", group: "compute", beat: "Compute", cloudInSoWhat: null },
   { id: "amazon-trainium-sale", query: "Amazon to sell Trainium chips to other companies", after: "2026-11-15", before: "2026-12-06", group: "compute", beat: "Compute", cloudInSoWhat: null },
   { id: "gpt-6-sol-luna", query: "Introducing GPT-6 Sol and Luna OpenAI", after: "2026-11-15", before: "2026-12-06", group: "control", beat: "Models & Labs", cloudInSoWhat: false },

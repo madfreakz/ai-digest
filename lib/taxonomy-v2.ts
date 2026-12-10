@@ -14,16 +14,22 @@ export const V2_BEATS = [
   {
     name: "Agentic Dev", slug: "agentic-dev", color: "#9a3412", order: 0, cronHourUtc: 13,
     description:
-      "AI coding agents and AI app builders and the developer tools around them: GitHub Copilot, Claude Code, Codex, " +
-      "Cursor, Cognition and Devin, Windsurf, Factory, Lovable, Replit, Bolt, v0, Base44. Their launches, pricing, " +
-      "funding, deploy and publish features, and agent protocols such as MCP",
+      "AI coding agents, AI app builders and the developer platform around them: GitHub and GitHub Copilot, Claude Code, " +
+      "Codex, Cursor, Cognition and Devin, Factory, Lovable, Replit, Bolt, v0, Base44. Their launches, pricing and " +
+      "funding; code hosting and review (GitHub, GitLab, and the alternatives coding-agent companies are building) and " +
+      "how they hold up under agent traffic; IDEs and editors; multi-agent hubs such as GitHub Agent HQ; and the " +
+      "protocols and connectors agents use to plug into tools and editors (MCP, ACP). A story about a builder's or " +
+      "agent's own product belongs here",
   },
   {
     name: "Cloud & Hosting", slug: "cloud-hosting", color: "#0369a1", order: 1, cronHourUtc: 12,
     description:
       "Where AI apps and agents run: hyperscaler and developer clouds (Azure, AWS, Google Cloud, Vercel, Cloudflare, " +
       "Netlify), app hosting and deploy targets, agent sandboxes and runtimes, managed databases and the data layer " +
-      "(Supabase, Neon, Postgres), agent platforms (Foundry, Bedrock AgentCore, Vertex), inference APIs, and cloud marketplaces",
+      "(Supabase, Neon, Postgres), auth and backend platforms, agent platforms (Foundry, Bedrock AgentCore, Vertex), " +
+      "inference APIs, and cloud marketplaces. A story about where a builder's or coding agent's apps run, deploy or " +
+      "store data (a hosting default, a deploy-to-cloud option, a database, sandbox or auth provider) belongs here, " +
+      "not in Agentic Dev",
   },
   {
     name: "Compute", slug: "compute", color: "#374151", order: 2, cronHourUtc: 9,
