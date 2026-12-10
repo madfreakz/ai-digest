@@ -146,6 +146,17 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Clerk raises Series C as vibe-coded apps need auth amid phishing wave"), false);
   });
 
+  test("Conduct needs a company cue (2026-12-10)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Everyday uses of "conduct" stay excluded.
+    assert.equal(keep("Hackers conduct ransomware attack on hospital network"), true);
+    assert.equal(keep("New code of conduct after ransomware raises questions for SAP admins"), true);
+    assert.equal(keep("Financial Conduct Authority warns banks on ransomware after Series B fraud"), true);
+    // The company is exempt.
+    assert.equal(keep("Conduct raises $100M as SAP shops face ransomware wave"), false);
+    assert.equal(keep("Ex-Palantir founders' Conduct hits unicorn valuation amid malware scare"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());

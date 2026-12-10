@@ -419,6 +419,11 @@ export const COMPANIES: TrackedCompany[] = [
     titlePattern: /^(?=.*\bworkday\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?)\b)/i },
   { name: "SAP", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "sap.com",
     titlePattern: /^(?=.*\bSAP\b)(?=.*\b(?:AI|[Aa]gents?|[Aa]gentic|Joule|[Cc]opilot|LLMs?)\b)/ },
+  // Agentic platform for enterprise IT and SAP/ERP modernization (London + NYC,
+  // ex-Palantir founders). "Conduct" is a common word: needs a company cue and
+  // excludes code of conduct and the Financial Conduct Authority.
+  { name: "Conduct", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer"], vcBacked: ["ICONIQ", "Index Ventures", "Creandum", "SAP"], addedAt: "2026-12-10", domain: "conduct.ai",
+    titlePattern: /^(?!.*\bcode of conduct\b)(?!.*\bfinancial conduct authority\b)(?=.*\bconduct(?:\.ai)?\b)(?=.*\b(?:raises?|raised|funding|series [a-z]|valuation|unicorn|sap|erp|enterprise it|palantir|iconiq|index ventures|legacy)\b)/i },
   // Agent tooling: tool-calling auth for agents. v2: Cloud & Hosting (legacy map).
   { name: "Arcade", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-07", domain: "arcade.dev",
     titlePattern: /^(?=.*\barcade(?:\.dev)?\b)(?=.*\b(?:agents?|mcp|tool[- ]calling|auth\w*)\b)/i },
