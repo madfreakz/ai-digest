@@ -114,6 +114,19 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Qwen model adds malware detection"), false);
   });
 
+  test("compute refresh names need a company cue (2026-12-09)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    assert.equal(keep("Corpus callosum damage linked to hospital stroke outcomes"), true);
+    assert.equal(keep("Ransomware rebellions spread across criminal forums"), true);
+    assert.equal(keep("Positron emission scans flag hospital malware risk"), true);
+    assert.equal(keep("Philip Marlowe novel adapted for ransomware thriller"), true);
+    assert.equal(keep("Ransomware gang hits sports arena ticketing"), true);
+    assert.equal(keep("Callosum routes inference to cut malware-scanning costs"), false);
+    assert.equal(keep("Rebellions chips power ransomware detection at Korean banks"), false);
+    assert.equal(keep("Marlowe brings Etched inference data center online amid malware fears"), false);
+    assert.equal(keep("LMArena leaderboard adds malware benchmark"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());

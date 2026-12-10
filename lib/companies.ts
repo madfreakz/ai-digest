@@ -422,6 +422,37 @@ export const COMPANIES: TrackedCompany[] = [
   // Agent tooling: tool-calling auth for agents. v2: Cloud & Hosting (legacy map).
   { name: "Arcade", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-07", domain: "arcade.dev",
     titlePattern: /^(?=.*\barcade(?:\.dev)?\b)(?=.*\b(?:agents?|mcp|tool[- ]calling|auth\w*)\b)/i },
+  // ── Compute and infra refresh (2026-12-09) ─────────────────────────────
+  // Heavily funded chip and early-stage compute companies, including mega seeds
+  // from top-tier VCs. v2 beat: Compute (Arena: Models & Labs).
+  // Chips
+  { name: "SambaNova", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "potential_customer"], vcBacked: ["General Atlantic", "Vista Equity Partners"], addedAt: "2026-12-09", domain: "sambanova.ai" },
+  { name: "Tenstorrent", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "tenstorrent.com" },
+  { name: "MatX", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "potential_customer"], vcBacked: ["Jane Street", "Situational Awareness"], addedAt: "2026-12-09", domain: "matx.com" },
+  { name: "Unconventional AI", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "technology_dependency"], vcBacked: ["a16z", "Lightspeed", "Sequoia"], addedAt: "2026-12-09", domain: "unconv.ai" },
+  { name: "Positron AI", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat", "potential_customer"], vcBacked: ["NEA"], addedAt: "2026-12-09", domain: "positron.ai",
+    titlePattern: /\bpositron ai\b|^(?=.*\bpositron\b)(?=.*\b(?:inference|chips?|asimov|atlas|raises|funding|valuation|series [a-z])\b)/i },
+  { name: "d-Matrix", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat", "potential_customer"], vcBacked: ["Temasek", "M12"], addedAt: "2026-12-09", domain: "d-matrix.ai" },
+  { name: "Lightmatter", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["GV"], addedAt: "2026-12-09", domain: "lightmatter.co" },
+  { name: "Ayar Labs", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["NVIDIA", "AMD"], addedAt: "2026-12-09", domain: "ayarlabs.com" },
+  { name: "Rebellions", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-09", domain: "rebellions.ai",
+    titlePattern: /^(?=.*\brebellions\b)(?=.*\b(?:ai|npus?|chips?|chipmaker|inference|ipo|kospi|sapeon)\b)/i },
+  { name: "FuriosaAI", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-09", domain: "furiosa.ai",
+    titlePattern: /\bfuriosa(?: ?ai)?\b/i },
+  { name: "OLIX", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Arm"], addedAt: "2026-12-09" },
+  { name: "Axelera AI", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Innovation Industries"], addedAt: "2026-12-09", domain: "axelera.ai" },
+  // Inference clouds, orchestration and networking
+  { name: "Marlowe", beat: "AI Infrastructure", tier: 1, dealVector: ["potential_customer", "competitive_threat"], vcBacked: ["Accel", "Eclipse Ventures", "Altimeter"], addedAt: "2026-12-09", domain: "marlowe.ai",
+    titlePattern: /\bmarlowe ai\b|^(?=.*\bmarlowe\b)(?=.*\b(?:ai|inference|chips?|data ?cent(?:er|re)s?|etched|amd|dan lewis|seed)\b)/i },
+  { name: "Callosum", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "potential_customer"], vcBacked: ["Atomico", "DCVC", "Plural"], addedAt: "2026-12-09", domain: "callosum.com",
+    titlePattern: /^(?!.*\bcorpus callosum\b)(?=.*\bcallosum\b)/i },
+  { name: "Nexthop AI", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["Lightspeed"], addedAt: "2026-12-09", domain: "nexthop.ai",
+    titlePattern: /\bnexthop(?: ai)?\b/i },
+  { name: "Perimeter Compute", beat: "AI Infrastructure", tier: 3, dealVector: ["potential_customer"], vcBacked: ["Prelude Ventures", "Jane Street"], addedAt: "2026-12-09" },
+  { name: "Tigris Data", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-09", domain: "tigrisdata.com" },
+  // Model evaluation: the public leaderboard labs launch against.
+  { name: "Arena", beat: "AI Labs", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["Khosla Ventures", "Lightspeed"], addedAt: "2026-12-09", domain: "arena.ai",
+    titlePattern: /\blm ?arena\b|\barena\.ai\b|^(?=.*\barena\b)(?=.*\b(?:leaderboard|model rankings?|ai models?|lmsys|khosla)\b)/i },
 ];
 
 export function getStaticCompanyNames(beat?: Beat): string[] {
