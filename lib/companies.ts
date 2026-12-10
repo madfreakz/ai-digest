@@ -453,6 +453,61 @@ export const COMPANIES: TrackedCompany[] = [
   // Model evaluation: the public leaderboard labs launch against.
   { name: "Arena", beat: "AI Labs", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["Khosla Ventures", "Lightspeed"], addedAt: "2026-12-09", domain: "arena.ai",
     titlePattern: /\blm ?arena\b|\barena\.ai\b|^(?=.*\barena\b)(?=.*\b(?:leaderboard|model rankings?|ai models?|lmsys|khosla)\b)/i },
+  // ── Developer platform partner layer (2026-12-09) ───────────────────────
+  // Where AI-built apps get their data, auth, sandboxes and dev workflow, plus the
+  // coding-agent and IDE ecosystem around GitHub. Incumbents and common words need
+  // an AI cue so their security headlines stay excluded.
+  // App builders. v2: Agentic Dev.
+  { name: "Framer", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Atomico"], addedAt: "2026-12-09", domain: "framer.com",
+    titlePattern: /\bframer\b(?!s)/i },
+  { name: "Rork", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Left Lane Capital", "a16z"], addedAt: "2026-12-09", domain: "rork.com" },
+  { name: "Builder.io", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "builder.io" },
+  // Coding agents, IDEs and the GitHub ecosystem. v2: Agentic Dev.
+  { name: "GitLab", beat: "Vertical AI", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "gitlab.com",
+    titlePattern: /^(?=.*\bgitlab\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|duo|devsecops|code review)\b)/i },
+  { name: "JetBrains", beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "jetbrains.com",
+    titlePattern: /^(?=.*\bjetbrains\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|junie|air|ide|acp|kotlin)\b)/i },
+  { name: "Sourcegraph", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "sourcegraph.com",
+    titlePattern: /\bsourcegraph\b|\bamp code\b|^(?=.*\bamp\b)(?=.*\bcoding agents?\b)/i },
+  { name: "Atlassian", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "atlassian.com",
+    titlePattern: /^(?=.*\batlassian\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|rovo|bitbucket|jira)\b)/i },
+  { name: "Linear", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Accel", "Sequoia"], addedAt: "2026-12-09", domain: "linear.app",
+    titlePattern: /\blinear\.app\b|^(?=.*\blinear\b)(?=.*\b(?:issue track\w*|coding agents?|agents? (?:in|for) linear|cursor|codex|claude code|copilot|product development)\b)/i },
+  { name: "Qodo", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Susa Ventures", "TLV Partners"], addedAt: "2026-12-09", domain: "qodo.ai" },
+  { name: "Kilo Code", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "kilocode.ai" },
+  { name: "Zed", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Sequoia"], addedAt: "2026-12-09", domain: "zed.dev",
+    titlePattern: /\bzed (?:editor|industries)\b|\bzed\.dev\b|^(?=.*\bzed\b)(?=.*\b(?:editor|ide|acp|coding agents?)\b)/i },
+  { name: "Tabnine", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "tabnine.com" },
+  { name: "Snyk", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "snyk.io",
+    titlePattern: /^(?=.*\bsnyk\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|ai-generated code|vibe-coded)\b)/i },
+  { name: "Harness", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "harness.io",
+    titlePattern: /\bharness\.io\b|^(?=.*\bharness\b)(?=.*\b(?:augment|devops|ci\/cd|software delivery|raises|valuation)\b)/i },
+  { name: "JFrog", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "jfrog.com",
+    titlePattern: /^(?=.*\bjfrog\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding)\b)/i },
+  { name: "Postman", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "postman.com",
+    titlePattern: /^(?=.*\bpostman\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|apis?)\b)/i },
+  // Data, auth, sandboxes and agent backends for AI-built apps. v2: Cloud & Hosting.
+  { name: "Neon", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Databricks"], addedAt: "2026-12-09", domain: "neon.com",
+    titlePattern: /^(?=.*\bneon\b)(?=.*\b(?:postgres|database|databricks|serverless|lakebase)\b)/i },
+  { name: "MongoDB", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "mongodb.com",
+    titlePattern: /^(?=.*\bmongodb\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|atlas|vector|database|azure)\b)/i },
+  { name: "Redis", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "redis.io",
+    titlePattern: /^(?=.*\bredis\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|vector|cache|azure|langcache)\b)/i },
+  { name: "Convex", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Insight Partners", "a16z"], addedAt: "2026-12-09", domain: "convex.dev",
+    titlePattern: /\bconvex\.dev\b|^(?=.*\bconvex\b)(?!.*\bconvex (?:optimi[sz]ation|hull|function|set)s?\b)(?=.*\b(?:backend|database|raises|series [a-z]|agents?|ai)\b)/i },
+  { name: "Clerk", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "clerk.com",
+    titlePattern: /\bclerk\.(?:com|dev)\b|^(?=.*\bclerk\b)(?=.*\b(?:auth\w*|sign-in|login|developers?|raises|series [a-z])\b)(?!.*\bcounty clerk\b)/i },
+  { name: "Turso", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "turso.tech" },
+  { name: "Xata", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "xata.io" },
+  { name: "Docker", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "docker.com",
+    titlePattern: /^(?=.*\bdocker\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|sandbox(?:es)?|mcp toolkit|model runner)\b)/i },
+  { name: "Freestyle", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "freestyle.sh",
+    titlePattern: /\bfreestyle\.sh\b|^(?=.*\bfreestyle\b)(?=.*\b(?:sandbox(?:es)?|vms?|coding agents?|app builders?|raises|seed)\b)/i },
+  { name: "Runloop", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "runloop.ai" },
+  { name: "Northflank", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "northflank.com" },
+  { name: "Inngest", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["a16z", "Notable Capital"], addedAt: "2026-12-09", domain: "inngest.com" },
+  { name: "Mastra", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Spark Capital"], addedAt: "2026-12-09", domain: "mastra.ai" },
+  { name: "Composio", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Lightspeed"], addedAt: "2026-12-09", domain: "composio.dev" },
 ];
 
 export function getStaticCompanyNames(beat?: Beat): string[] {

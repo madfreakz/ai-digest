@@ -127,6 +127,25 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("LMArena leaderboard adds malware benchmark"), false);
   });
 
+  test("developer platform names need an AI or product cue (2026-12-09)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Security news about dev platforms and common words stays excluded.
+    assert.equal(keep("GitLab CI runners abused to spread ransomware"), true);
+    assert.equal(keep("JetBrains TeamCity flaw exploited by ransomware gang"), true);
+    assert.equal(keep("Redis servers hijacked by cryptomining malware"), true);
+    assert.equal(keep("Docker Hub images found carrying malware"), true);
+    assert.equal(keep("County clerk office hit by ransomware"), true);
+    assert.equal(keep("Neon signs light up as ransomware hits Vegas casino"), true);
+    assert.equal(keep("Linear regression spots malware traffic"), true);
+    assert.equal(keep("Convex optimization speeds malware detection"), true);
+    // The AI and product stories are exempt.
+    assert.equal(keep("GitLab Duo agents add malware scanning for merge requests"), false);
+    assert.equal(keep("Docker Sandboxes isolate coding agents from malware"), false);
+    assert.equal(keep("Neon serverless Postgres adds ransomware-proof backups"), false);
+    assert.equal(keep("Snyk launches scanner for AI-generated code vulnerabilities"), false);
+    assert.equal(keep("Clerk raises Series C as vibe-coded apps need auth amid phishing wave"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());
