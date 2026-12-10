@@ -190,6 +190,21 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Salesforce: "Enterprise Agents",
   ServiceNow: "Enterprise Agents",
   SpaceX: "Compute",
+  // Fix 2026-12-09: these AI Infrastructure names fell to Cloud & Hosting by the
+  // legacy default; they are chips and neoclouds.
+  Etched: "Compute",
+  Cerebras: "Compute",
+  Groq: "Compute",
+  "Ricursive Intelligence": "Compute",
+  "San Francisco Compute": "Compute",
+  Nscale: "Compute",
+  Fluidstack: "Compute",
+  HUMAIN: "Compute",
+  "GMI Cloud": "Compute",
+  "Cornelis Networks": "Compute",
+  // Cline is a coding agent; Mercor sells training data like Scale AI.
+  Cline: "Agentic Dev",
+  Mercor: "Models & Labs",
   // 2026-12-09 compute and infra refresh
   SambaNova: "Compute",
   Tenstorrent: "Compute",
