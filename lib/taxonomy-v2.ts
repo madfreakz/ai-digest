@@ -273,6 +273,11 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   "Bolt.new": "Agentic Dev",
   // 2026-12-11 startup adds (others follow the legacy map)
   Hercules: "Agentic Dev",
+  Nuvacore: "Compute",
+  Ceres: "Compute",
+  "General Compute": "Compute",
+  "Giga Energy": "Compute",
+  Neysa: "Compute",
   // Every other Vertical AI company moves to Enterprise Agents and every other
   // AI Infrastructure company to Cloud & Hosting or Compute by what it sells;
   // that pass happens at the swap, with the full list in front of us.

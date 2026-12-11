@@ -202,7 +202,7 @@ export const COMPANIES: TrackedCompany[] = [
   // Browser infrastructure for agents (cloud browsers, agent identity, logins, payments).
   // $60M Series B at $600M, Lightspeed, 2026-12-01. Rival: Browserbase.
   { name: "Kernel", beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Lightspeed", "Accel", "Y Combinator"], addedAt: "2026-12-07", domain: "kernel.sh",
-    titlePattern: /^(?=.*\bkernel(?:\.sh)?\b)(?=.*\b(?:agents?|agentic|browsers?|computer use|lightspeed)\b)/i },
+    titlePattern: /^(?=.*\bkernel(?:\.sh)?\b)(?=.*\b(?:agents?|agentic|browsers?|computer use|lightspeed|raises?|series [a-z]|valuation)\b)/i },
   // Kernel's main rival: cloud browsers + Stagehand SDK; $40M Series B at $300M (Notable, 2025-06).
   { name: "Browserbase", beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Notable Capital", "Kleiner Perkins", "CRV"], addedAt: "2026-12-07", domain: "browserbase.com" },
 
@@ -273,8 +273,10 @@ export const COMPANIES: TrackedCompany[] = [
   // verified. Shortlist: vault Projects/Frontier AI Digest/Company-Promotion-Shortlist-2026-10-18.
   // Physical AI
   { name: "Humanoid",             beat: "Physical AI",       tier: 2, dealVector: ["strategic_partner", "potential_customer"],    vcBacked: [], addedAt: "2026-10-18", domain: "thehumanoid.ai" },
-  { name: "Mecka AI",             beat: "Physical AI",       tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-10-18", domain: "mecka.ai" },
-  { name: "Agibot",               beat: "Physical AI",       tier: 2, dealVector: ["competitive_threat", "potential_customer"],   vcBacked: [], addedAt: "2026-10-18", domain: "agibot.com" },
+  { name: "Mecka AI",             beat: "Physical AI",       tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-10-18", domain: "mecka.ai",
+    titlePattern: /\bmecka(?: ai)?\b/i },
+  { name: "Agibot",               beat: "Physical AI",       tier: 2, dealVector: ["competitive_threat", "potential_customer"],   vcBacked: [], addedAt: "2026-10-18", domain: "agibot.com",
+    titlePattern: /\bagibot\b|\bzhiyuan robotics\b/i },
   { name: "Minerva Humanoids",    beat: "Physical AI",       tier: 2, dealVector: ["strategic_partner", "potential_customer"],    vcBacked: [], addedAt: "2026-10-18", domain: "minervahumanoids.com" },
   { name: "Laplace Intelligence", beat: "Physical AI",       tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-10-18", domain: "laplaceintelligence.com" },
   // AI Infrastructure
@@ -322,7 +324,7 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Railway", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "railway.com",
     titlePattern: /^(?=.*\brailway\b)(?=.*\b(?:deploy|deployments?|hosting|cloud|developers?|raises|funding)\b)/i },
   { name: "Fly.io", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "fly.io" },
-  { name: "Ora", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Sequoia", "Bessemer"], addedAt: "2026-12-07", domain: "ora.ai" },
+  { name: "Ora", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Sequoia", "Bessemer"], addedAt: "2026-12-07", domain: "ora.ai" },
   // Compute and inference: chips, neoclouds, inference engines. v2 beat: Compute.
   { name: "Oracle", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "oracle.com",
     titlePattern: /\boracle\b(?!\s+health)/i },
@@ -446,6 +448,43 @@ export const COMPANIES: TrackedCompany[] = [
   // Needs a spatial or AI cue so Pokemon Go game news stays out.
   { name: "Niantic Spatial", beat: "Physical AI", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-11", domain: "nianticspatial.com",
     titlePattern: /\bniantic spatial\b|^(?=.*\bniantic\b)(?=.*\b(?:ai|spatial|geospatial|vega|lgm|world models?|foundation model|robots?|robotics|physical ai|mapping|3d)\b)/i },
+  // ── Funded-startup sweep (2026-12-11) ──────────────────────────────────
+  // Untracked raises found in the harvest pool and recent mega-round coverage.
+  // Labs (v2: Models & Labs)
+  { name: "Discovery Loop", beat: "AI Labs", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-11" },
+  { name: "Ineffable Intelligence", beat: "AI Labs", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Sequoia", "Lightspeed", "NVIDIA", "Google"], addedAt: "2026-12-11",
+    titlePattern: /\bineffable intelligence\b|^(?=.*\bineffable\b)(?=.*\b(?:david silver|silver|deepmind|superlearner|raises?|seed|valuation|sequoia)\b)/i },
+  { name: "Black Forest Labs", beat: "AI Labs", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["a16z"], addedAt: "2026-12-11", domain: "bfl.ai",
+    titlePattern: /\bblack forest labs\b|^(?=.*\bblack forest\b)(?=.*\b(?:ai|flux|flung|mimic|robotics|models?|acquires?|raises?)\b)/i },
+  { name: "Sakana AI", beat: "AI Labs", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Khosla Ventures", "NEA", "Lux Capital"], addedAt: "2026-12-11", domain: "sakana.ai",
+    titlePattern: /\bsakana(?: ai)?\b/i },
+  // Enterprise agents, agent governance and orchestration (v2: Enterprise Agents)
+  // Runlayer: agent control layer, competes with Microsoft's own agent controls.
+  { name: "Runlayer", beat: "Vertical AI", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["ICONIQ", "Khosla Ventures", "Felicis", "Headline"], addedAt: "2026-12-11", domain: "runlayer.com" },
+  { name: "White Circle", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner"], vcBacked: ["DST Global"], addedAt: "2026-12-11",
+    titlePattern: /^(?=.*\bwhite circle\b)(?=.*\b(?:ai|agents?|supervision|safety|raises?|series [a-z]|valuation)\b)/i },
+  { name: "Viktor", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer", "competitive_threat"], vcBacked: ["DST Global", "Balderton"], addedAt: "2026-12-11", domain: "viktor.com",
+    titlePattern: /^(?!.*\borb[aá]n\b)(?=.*\bviktor(?:\.com)?\b)(?=.*\b(?:ai|agents?|coworker|employee|raises?|series [a-z]|valuation|unicorn)\b)/i },
+  { name: "Rox", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer", "competitive_threat"], vcBacked: ["Sequoia"], addedAt: "2026-12-11",
+    titlePattern: /^(?=.*\brox\b)(?=.*\b(?:ai|agents?|sales|revenue|salesforce|raises?|series [a-z]|valuation|sequoia)\b)/i },
+  { name: "n8n", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["Accel", "Sequoia", "SAP"], addedAt: "2026-12-11", domain: "n8n.io",
+    titlePattern: /\bn8n\b/i },
+  // Agent infrastructure (v2: Cloud & Hosting via legacy map)
+  { name: "Linq", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["a16z"], addedAt: "2026-12-11",
+    titlePattern: /^(?=.*\blinq\b)(?=.*\b(?:agents?|raises?|funding|series [a-z]|valuation|a16z|andreessen|horowitz)\b)/i },
+  // Compute: chips, inference neoclouds, AI data centers (v2: Compute)
+  { name: "Nuvacore", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "competitive_threat"], vcBacked: ["Sequoia", "Coatue", "Arm"], addedAt: "2026-12-11" },
+  { name: "Ceres", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency"], vcBacked: ["Sequoia", "Maverick Silicon", "Micron"], addedAt: "2026-12-11", domain: "ceres.cc",
+    titlePattern: /^(?=.*\bceres\b)(?=.*\b(?:photonic\w*|chips?|inference|ai|compute|opticore)\b)/i },
+  { name: "General Compute", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency"], vcBacked: ["Blackbird"], addedAt: "2026-12-11",
+    titlePattern: /^(?=.*\bgeneral compute\b)(?=.*\b(?:raises?|funding|series [a-z]|neoclouds?|startup|inference chips?)\b)/i },
+  { name: "Giga Energy", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-11" },
+  { name: "Neysa", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency"], vcBacked: ["Blackstone"], addedAt: "2026-12-11" },
+  // Physical AI
+  { name: "TerraFirma", beat: "Physical AI", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["Felicis", "Kleiner Perkins"], addedAt: "2026-12-11",
+    titlePattern: /\bterrafirma\b/i },
+  { name: "Leju Robotics", beat: "Physical AI", tier: 3, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-11",
+    titlePattern: /\bleju\b/i },
   // Agent tooling: tool-calling auth for agents. v2: Cloud & Hosting (legacy map).
   { name: "Arcade", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-07", domain: "arcade.dev",
     titlePattern: /^(?=.*\barcade(?:\.dev)?\b)(?=.*\b(?:agents?|mcp|tool[- ]calling|auth\w*)\b)/i },

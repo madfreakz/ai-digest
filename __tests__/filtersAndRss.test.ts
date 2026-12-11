@@ -174,6 +174,26 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("DatologyAI curates data for ransomware detection models"), false);
   });
 
+  test("2026-12-11 funded-startup sweep names need a company cue", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Everyday uses of the names stay excluded.
+    assert.equal(keep("Viktor Orban government blames ransomware for AI tax portal outage"), true);
+    assert.equal(keep("LINQ query bug in .NET app leaks hospital patient records"), true);
+    assert.equal(keep("Ceres asteroid probe software hit by malware"), true);
+    assert.equal(keep("Ineffable grief: patients describe hospital ransomware attack"), true);
+    assert.equal(keep("White circle logo spotted in ransomware phishing emails"), true);
+    assert.equal(keep("Black Forest hospital network hit by ransomware"), true);
+    assert.equal(keep("General compute workloads targeted by new malware strain"), true);
+    // The companies are exempt.
+    assert.equal(keep("Runlayer raises $90M to stop AI agents leaking data in ransomware era"), false);
+    assert.equal(keep("Viktor AI coworker adds malware-safe file handling"), false);
+    assert.equal(keep("Linq raises $90M for agents as ransomware hits SMBs"), false);
+    assert.equal(keep("White Circle raises $60M to supervise agents against malware"), false);
+    assert.equal(keep("Mecka raises $126M as hospital robots scale"), false);
+    assert.equal(keep("Zhiyuan Robotics humanoids enter hospital pilot"), false);
+    assert.equal(keep("Kernel raises $60M Series B as browser malware rises"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());
