@@ -424,6 +424,28 @@ export const COMPANIES: TrackedCompany[] = [
   // excludes code of conduct and the Financial Conduct Authority.
   { name: "Conduct", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer"], vcBacked: ["ICONIQ", "Index Ventures", "Creandum", "SAP"], addedAt: "2026-12-10", domain: "conduct.ai",
     titlePattern: /^(?!.*\bcode of conduct\b)(?!.*\bfinancial conduct authority\b)(?=.*\bconduct(?:\.ai)?\b)(?=.*\b(?:raises?|raised|funding|series [a-z]|valuation|unicorn|sap|erp|enterprise it|palantir|iconiq|index ventures|legacy)\b)/i },
+  // ── Startup adds (2026-12-11) ──────────────────────────────────────────
+  // Agents deployed inside insurers, banks and governments ($150M Series B, 12/8).
+  // "Brain Co" must not match "brain co-processor" or Brain Corp.
+  { name: "Brain Co.", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer"], vcBacked: ["Kleiner Perkins", "Bezos Expeditions"], addedAt: "2026-12-11", domain: "brain.co",
+    titlePattern: /\bbrain co\b(?!-)/i },
+  // AI-native business software builder (ERP, CRM) for SMBs ($41M Series A, 12/9).
+  // v2: Agentic Dev. Common name: needs a product cue; excludes the lender and the aircraft.
+  { name: "Hercules", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer", "strategic_partner"], vcBacked: ["General Catalyst", "a16z"], addedAt: "2026-12-11", domain: "hercules.app",
+    titlePattern: /^(?!.*\bhercules capital\b)(?!.*\bc-?130\b)(?=.*\bhercules(?:\.app)?\b)(?=.*\b(?:ai|vibe[- ]cod\w*|app builder|apps?|software|erp|crm|general catalyst|series a|falk)\b)/i },
+  // Training-data curation for enterprise-owned models ($100M Series B, 12/7).
+  { name: "DatologyAI", beat: "AI Labs", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["Bain Capital Ventures", "NEA", "Felicis"], addedAt: "2026-12-11", domain: "datologyai.com",
+    titlePattern: /\bdatology(?:\s?ai)?\b/i },
+  // Self-optimizing inference provider ($45M seed, 12/8). "Inco" alone is a
+  // nickel miner and a crypto network, so the AI suffix or domain is required.
+  { name: "Inco AI", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["B Capital", "E14", "Tectonic"], addedAt: "2026-12-11", domain: "inco.ai",
+    titlePattern: /\binco(?:\.ai|\s+ai)\b/i },
+  // Open-source AI gateway: routing, spend control across model providers ($24.7M, 12/8).
+  { name: "LiteLLM", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Kleiner Perkins", "Y Combinator"], addedAt: "2026-12-11", domain: "litellm.ai" },
+  // Large Geospatial Model and Vega, a physical AI foundation model (12/8).
+  // Needs a spatial or AI cue so Pokemon Go game news stays out.
+  { name: "Niantic Spatial", beat: "Physical AI", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-11", domain: "nianticspatial.com",
+    titlePattern: /\bniantic spatial\b|^(?=.*\bniantic\b)(?=.*\b(?:ai|spatial|geospatial|vega|lgm|world models?|foundation model|robots?|robotics|physical ai|mapping|3d)\b)/i },
   // Agent tooling: tool-calling auth for agents. v2: Cloud & Hosting (legacy map).
   { name: "Arcade", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2026-12-07", domain: "arcade.dev",
     titlePattern: /^(?=.*\barcade(?:\.dev)?\b)(?=.*\b(?:agents?|mcp|tool[- ]calling|auth\w*)\b)/i },

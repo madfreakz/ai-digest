@@ -271,6 +271,8 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   Lovable: "Agentic Dev",
   Replit: "Agentic Dev",
   "Bolt.new": "Agentic Dev",
+  // 2026-12-11 startup adds (others follow the legacy map)
+  Hercules: "Agentic Dev",
   // Every other Vertical AI company moves to Enterprise Agents and every other
   // AI Infrastructure company to Cloud & Hosting or Compute by what it sells;
   // that pass happens at the swap, with the full list in front of us.

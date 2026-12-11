@@ -157,6 +157,23 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Ex-Palantir founders' Conduct hits unicorn valuation amid malware scare"), false);
   });
 
+  test("2026-12-11 startup adds need a company cue", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Everyday uses of the names stay excluded.
+    assert.equal(keep("Hercules Capital extends loan to ransomware recovery firm"), true);
+    assert.equal(keep("C-130 Hercules fleet grounded after malware found in avionics"), true);
+    assert.equal(keep("Inco nickel mine hit by ransomware"), true);
+    assert.equal(keep("Niantic hit by ransomware as Pokemon Go servers go dark"), true);
+    assert.equal(keep("Brain co-processor implant raises hospital ransomware fears"), true);
+    // The companies are exempt.
+    assert.equal(keep("Hercules raises $41M to vibe code ERPs amid ransomware wave"), false);
+    assert.equal(keep("Inco AI emerges from stealth as inference outages spark malware fears"), false);
+    assert.equal(keep("Niantic Spatial Vega maps sites hit by ransomware"), false);
+    assert.equal(keep("Brain Co. agents speed hospital claims as ransomware rises"), false);
+    assert.equal(keep("LiteLLM gateway patches supply-chain malware in PyPI package"), false);
+    assert.equal(keep("DatologyAI curates data for ransomware detection models"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());
