@@ -212,6 +212,52 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Cymphony raises $30M for AI agent cybersecurity"), false);
   });
 
+  test("platform product names count as the platform (2026-12-12)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Product-only headlines are exempt.
+    assert.equal(keep("Azure launches sovereign AI cloud with built-in ransomware recovery"), false);
+    assert.equal(keep("AWS ships AgentCore identity to fight agent malware"), false);
+    assert.equal(keep("Kiro adds spec checks for AppSec teams"), false);
+    assert.equal(keep("GitHub Copilot flags malware in pull requests"), false);
+    assert.equal(keep("Entra Agent ID adds ransomware-resistant tokens"), false);
+    assert.equal(keep("Vertex AI adds patient-data controls for healthcare agents"), false);
+    assert.equal(keep("Firebase Studio apps hit by malware"), false);
+    // Generic or unrelated uses stay excluded.
+    assert.equal(keep("KIRO 7: hospital ransomware attack delays surgeries"), true);
+    assert.equal(keep("Startup launches AI copilot for hospital nurses"), true);
+    assert.equal(keep("Google adds Gemini to hospital patient records"), true);
+  });
+
+  test("2026-12-12 category sweep names need a company cue", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Everyday uses of the names stay excluded.
+    assert.equal(keep("Graphite mining firm hit by ransomware"), true);
+    assert.equal(keep("Snowflake pattern malware spreads through hospital networks"), true);
+    assert.equal(keep("Elastic bandage maker recalls hospital supplies"), true);
+    assert.equal(keep("Render farm hit by ransomware"), true);
+    assert.equal(keep("Render Network token sale opens"), true);
+    assert.equal(keep("Speakeasy bar owner sues over ransomware"), true);
+    assert.equal(keep("Sesame Street teaches kids about malware"), true);
+    assert.equal(keep("Akamai report: ransomware attacks on hospitals double"), true);
+    assert.equal(keep("Cisco patches ransomware-exploited firewall flaw"), true);
+    assert.equal(keep("Palo Alto Networks warns of new ransomware gang"), true);
+    assert.equal(keep("Datadog security report tracks ransomware"), true);
+    assert.equal(keep("Applied digital skills course for hospital staff"), true);
+    assert.equal(keep("Galaxy S26 hit by malware"), true);
+    // The companies are exempt.
+    assert.equal(keep("Snowflake Cortex agents get patient-data controls"), false);
+    assert.equal(keep("Langfuse traces catch hospital agent errors"), false);
+    assert.equal(keep("Render raises $100M at $1.5B as AI apps flood the cloud"), false);
+    assert.equal(keep("Graphite code review now flags malware in pull requests"), false);
+    assert.equal(keep("Palo Alto Networks folds Portkey AI gateway into Prisma AIRS for ransomware defense"), false);
+    assert.equal(keep("Cipher Mining signs AWS lease for hospital AI"), false);
+    assert.equal(keep("Core42 sovereign cloud wins healthcare deal"), false);
+    assert.equal(keep("Hume AI voice model for patient intake"), false);
+    assert.equal(keep("Confluent streams real-time data to IBM agents for hospitals"), false);
+    assert.equal(keep("anthropic-akamai-11b-compute-deal amid ransomware wave"), false);
+    assert.equal(keep("Hospital chatbot now deploys on Render in one click"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());

@@ -142,8 +142,9 @@ export const V2_FEED_CANDIDATES: FeedCandidate[] = [
 
 // Companies for 2d. The additions drafted here were promoted to the live
 // COMPANIES list on 2026-12-07 (with the wider MSFT-relevant refresh), so at
-// the swap they only need re-homing via V2_COMPANY_MOVES. Render was dropped:
-// the name is too common a word to match headlines safely.
+// the swap they only need re-homing via V2_COMPANY_MOVES. Render was dropped
+// here as too common a word; it was added live on 2026-12-12 with a strict
+// funding-or-platform cue pattern.
 export const V2_COMPANY_ADDITIONS: Array<{ name: string; domain: string; beat: V2Beat; tier: 1 | 2 | 3 }> = [];
 
 export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
@@ -278,6 +279,22 @@ export const V2_COMPANY_MOVES: Record<string, V2Beat> = {
   "General Compute": "Compute",
   "Giga Energy": "Compute",
   Neysa: "Compute",
+  // 2026-12-12 seat-relevant category sweep (others follow the legacy map)
+  Blitzy: "Agentic Dev",
+  OpenHands: "Agentic Dev",
+  Tessl: "Agentic Dev",
+  Graphite: "Agentic Dev",
+  "QA Wolf": "Agentic Dev",
+  Momentic: "Agentic Dev",
+  Mintlify: "Agentic Dev",
+  Speakeasy: "Agentic Dev",
+  G42: "Compute",
+  SoftBank: "Compute",
+  "Applied Digital": "Compute",
+  "Cipher Digital": "Compute",
+  TeraWulf: "Compute",
+  "Galaxy Digital": "Compute",
+  "Palo Alto Networks": "Enterprise Agents",
   // Every other Vertical AI company moves to Enterprise Agents and every other
   // AI Infrastructure company to Cloud & Hosting or Compute by what it sells;
   // that pass happens at the swap, with the full list in front of us.

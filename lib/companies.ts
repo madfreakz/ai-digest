@@ -216,9 +216,14 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Cohere",          beat: "AI Labs", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["NVIDIA", "Salesforce Ventures"],  addedAt: "2024-01-01", domain: "cohere.ai" },
   // Big Tech — massive AI balance sheets and ecosystem influence
   { name: "NVIDIA",          beat: "AI Labs", tier: 1, dealVector: ["technology_dependency", "competitive_threat"], vcBacked: [],                               addedAt: "2026-05-18", domain: "nvidia.com" },
-  { name: "Microsoft",       beat: "AI Labs", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],    vcBacked: [],                                addedAt: "2026-05-18", domain: "microsoft.com" },
+  { name: "Microsoft",       beat: "AI Labs", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],    vcBacked: [],                                addedAt: "2026-05-18", domain: "microsoft.com",
+    // Product names count too (2026-12-12): "Azure ..." or "GitHub Copilot ..." headlines
+    // that never say Microsoft. Bare "copilot" is generic, so only named Copilots match.
+    titlePattern: /\bmicrosoft\b|\bazure\b|\b(?:github|m365|microsoft 365|security) copilot\b|\bcopilot studio\b|\bentra\b|\bagent 365\b|\b(?:azure ai|microsoft) foundry\b/i },
   { name: "Apple",           beat: "AI Labs", tier: 1, dealVector: ["competitive_threat", "potential_customer"],   vcBacked: [],                                addedAt: "2026-05-18", domain: "apple.com" },
-  { name: "Amazon",          beat: "AI Labs", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [],                                addedAt: "2026-05-18", domain: "amazon.com" },
+  { name: "Amazon",          beat: "AI Labs", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [],                                addedAt: "2026-05-18", domain: "amazon.com",
+    // Product names count too (2026-12-12). KIRO 7 is a Seattle TV station.
+    titlePattern: /\bamazon\b|\baws\b|\bagentcore\b|\btrainium\d*\b|\bkiro\b(?! ?7\b)(?!-?tv\b)(?! (?:news)?radio\b)/i },
   // AI Labs — tier 2–3
   { name: "AI21 Labs",    beat: "AI Labs", tier: 2, dealVector: ["technology_dependency"], vcBacked: [], addedAt: "2024-01-01" },
   { name: "Inflection AI", beat: "AI Labs", tier: 3, dealVector: ["competitive_threat"],  vcBacked: [], addedAt: "2024-01-01" },
@@ -311,7 +316,10 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Traversal", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Kleiner Perkins", "Sequoia"], addedAt: "2026-12-07", domain: "traversal.com",
     titlePattern: /^(?=.*\btraversal\b)(?=.*\b(?:sre|reliability|incidents?|agents?|raises|valuation)\b)/i },
   // Cloud & hosting: where AI-built apps and agents run, plus the data layer. v2 beat: Cloud & Hosting.
-  { name: "Google Cloud", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "cloud.google.com" },
+  { name: "Google Cloud", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "cloud.google.com",
+    // Product names count too (2026-12-12). Bare "Google" stays unmatched on purpose:
+    // it would exempt every Google health and security headline.
+    titlePattern: /\bgoogle cloud\b|\bgcp\b|\bvertex ai\b|\bgemini enterprise\b|\bfirebase\b|\bgoogle antigravity\b|\bagentspace\b/i },
   { name: "Cloudflare", beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-07", domain: "cloudflare.com" },
   { name: "Supabase", beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Accel", "GIC", "Coatue"], addedAt: "2026-12-07", domain: "supabase.com" },
   { name: "Databricks", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["a16z"], addedAt: "2026-12-07", domain: "databricks.com" },
@@ -600,6 +608,91 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Inngest", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["a16z", "Notable Capital"], addedAt: "2026-12-09", domain: "inngest.com" },
   { name: "Mastra", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Spark Capital"], addedAt: "2026-12-09", domain: "mastra.ai" },
   { name: "Composio", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Lightspeed"], addedAt: "2026-12-09", domain: "composio.dev" },
+
+  // ── Seat-relevant category sweep (2026-12-12) ──────────────────────────
+  // Six layers around Azure PaaS and GitHub Copilot that were thin. Checked with
+  // Exa first; left out because acquired or shut down in 2026: Augment Code
+  // (Harness, already cued), Continue and Graphite's parent deal (Cursor), Roo Code
+  // (shut), Stainless (Anthropic, wound down), Chroma (Replit), Galileo (Cisco),
+  // Portkey (Palo Alto Networks), Patronus (platform retired), Confluent (IBM).
+  // Acquirers with AI cues carry the old names in their patterns.
+  //
+  // Data layer: where AI apps keep data; Cosmos DB, Azure Postgres and Fabric
+  // compete here. v2: Cloud & Hosting (legacy map).
+  { name: "Snowflake", beat: "AI Infrastructure", tier: 1, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "snowflake.com",
+    titlePattern: /^(?=.*\bsnowflake\b)(?=.*\b(?:ai|agents?|agentic|cortex|data|database|postgres|cloud|earnings|stock|shares|revenue|acquires?|acquisition|summit|databricks|openai|anthropic|microsoft|azure)\b)/i },
+  { name: "ClickHouse", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "clickhouse.com",
+    titlePattern: /\bclickhouse\b|\blangfuse\b/i },
+  { name: "Elastic", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "competitive_threat"], vcBacked: [], addedAt: "2026-12-12", domain: "elastic.co",
+    titlePattern: /^(?=.*\belastic(?:search)?\b)(?=.*\b(?:ai|agents?|agentic|llms?|vector|mcp|genai)\b)/i },
+  { name: "IBM", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "ibm.com",
+    titlePattern: /\bwatsonx\b|^(?=.*\b(?:ibm|confluent)\b)(?=.*\b(?:ai|agents?|agentic|granite|llms?|models?|kafka|data streaming|real-time data)\b)/i },
+  { name: "Qdrant", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["AVP", "Spark Capital"], addedAt: "2026-12-12", domain: "qdrant.tech" },
+  { name: "turbopuffer", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "turbopuffer.com" },
+  { name: "MotherDuck", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["a16z", "Felicis"], addedAt: "2026-12-12", domain: "motherduck.com" },
+  { name: "Prisma", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "prisma.io",
+    titlePattern: /\bprisma (?:postgres|orm)\b|^(?=.*\bprisma\b)(?!.*\bprisma (?:airs|cloud|access|sase)\b)(?=.*\b(?:postgres|orm|typescript|database|raises?)\b)/i },
+  { name: "Upstash", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "upstash.com" },
+  // Hosting rivals to App Service and Container Apps. v2: Cloud & Hosting (legacy map).
+  // Render raised $100M at $1.5B (2/17) as the runtime for AI-built apps. "Render" is a
+  // verb and a crypto token, so it needs a funding or platform cue.
+  { name: "Render", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Georgian", "Bessemer", "General Catalyst"], addedAt: "2026-12-12", domain: "render.com",
+    titlePattern: /\brender\.com\b|\b(?:deploys?|deployed|hosted|runs?) on render\b|^(?!.*\brender (?:network|token)\b)(?!.*\brndr\b)(?=.*\brender\b)(?=.*\b(?:raises|valuation|series [a-z]|heroku|paas|cloud runtime|cloud platform|developer platform|developer cloud)\b)/i },
+  { name: "DigitalOcean", beat: "AI Infrastructure", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "digitalocean.com" },
+  { name: "Vultr", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["AMD Ventures", "LuminArx"], addedAt: "2026-12-12", domain: "vultr.com" },
+  { name: "Heroku", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-12", domain: "heroku.com" },
+  { name: "Akamai", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "akamai.com",
+    titlePattern: /^(?=.*\bakamai\b)(?=.*\b(?:ai|inference|compute|gpus?|agents?|agentic|llms?|nvidia|anthropic|openai)\b)/i },
+  { name: "Fastly", beat: "AI Infrastructure", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "fastly.com",
+    titlePattern: /^(?=.*\bfastly\b)(?=.*\b(?:ai|inference|compute|gpus?|agents?|agentic|llms?|nvidia|anthropic|openai)\b)/i },
+  // Coding agents and dev workflow around Copilot. v2: Agentic Dev.
+  { name: "Blitzy", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Northzone", "PSG", "Battery Ventures"], addedAt: "2026-12-12", domain: "blitzy.com" },
+  { name: "OpenHands", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Madrona", "Menlo Ventures"], addedAt: "2026-12-12", domain: "openhands.dev",
+    titlePattern: /\bopenhands\b|\ball hands ai\b/i },
+  { name: "Tessl", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Index Ventures", "Accel"], addedAt: "2026-12-12", domain: "tessl.io" },
+  // Cursor-owned since 12/2025 but still its own brand. Graphite is also a mineral.
+  { name: "Graphite", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "graphite.dev",
+    titlePattern: /\bgraphite\.dev\b|^(?=.*\bgraphite\b)(?!.*\b(?:mine|mines|mining|anodes?|battery|batteries|electrodes?|graphene|ore)\b)(?=.*\b(?:code review|pull requests?|cursor|developers?|stacked diffs?)\b)/i },
+  { name: "QA Wolf", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-12", domain: "qawolf.com" },
+  { name: "Momentic", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Standard Capital", "Dropbox Ventures"], addedAt: "2026-12-12", domain: "momentic.ai" },
+  { name: "Mintlify", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["a16z", "Salesforce Ventures"], addedAt: "2026-12-12", domain: "mintlify.com" },
+  { name: "Speakeasy", beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-12", domain: "speakeasy.com",
+    titlePattern: /\bspeakeasy\.com\b|^(?=.*\bspeakeasy\b)(?=.*\b(?:apis?|sdks?|mcp|agents?|gram|raises|series [a-z])\b)/i },
+  // Sovereign AI and capacity deals. v2: Compute.
+  // G42/Core42: Microsoft invested $1.5B (2024). Ex-bitcoin miners now lease AI
+  // capacity to hyperscalers (Cipher: 300 MW to AWS, 300 MW to Fluidstack/Google).
+  { name: "G42", beat: "AI Infrastructure", tier: 1, dealVector: ["strategic_partner", "potential_customer"], vcBacked: ["Microsoft", "MGX"], addedAt: "2026-12-12", domain: "g42.ai",
+    titlePattern: /\bg42\b|\bcore42\b/i },
+  { name: "SoftBank", beat: "AI Infrastructure", tier: 1, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: [], addedAt: "2026-12-12", domain: "softbank.jp" },
+  { name: "Applied Digital", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "applieddigital.com",
+    titlePattern: /\bapplied digital\b(?! (?:skills?|technolog\w*|transformation|marketing|learning|media)\b)/i },
+  { name: "Cipher Digital", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "cipherdigital.com",
+    titlePattern: /\bcipher (?:digital|mining)\b/i },
+  { name: "TeraWulf", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "terawulf.com" },
+  { name: "Galaxy Digital", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "galaxy.com",
+    titlePattern: /\bgalaxy digital\b|^(?=.*\bgalaxy\b)(?=.*\bhelios\b)(?=.*\b(?:data cent(?:er|re)s?|coreweave|ai|hpc)\b)/i },
+  // LLM observability, evals and gateways: the incumbents bought this layer in 2026
+  // (Cisco/Splunk took Galileo, Palo Alto took Portkey, ClickHouse took Langfuse).
+  // Foundry observability competes. Incumbents need an AI cue so their security
+  // headlines stay excluded. v2: Cloud & Hosting (Palo Alto: Enterprise Agents).
+  { name: "Datadog", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "datadoghq.com",
+    titlePattern: /^(?=.*\bdatadog\b)(?=.*\b(?:ai|agents?|agentic|llms?|observability|mcp|bits ai|evals?)\b)/i },
+  { name: "Cisco", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "cisco.com",
+    titlePattern: /^(?=.*\b(?:cisco|splunk)\b)(?=.*\b(?:ai|agents?|agentic|llms?|galileo|gpus?|nvidia|silicon one|data cent(?:er|re)s?)\b)/i },
+  { name: "Palo Alto Networks", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "paloaltonetworks.com",
+    titlePattern: /^(?=.*\bpalo alto networks\b)(?=.*\b(?:ai|agents?|agentic|llms?|mcp|prisma airs|portkey|ai gateway)\b)/i },
+  { name: "Not Diamond", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Defy"], addedAt: "2026-12-12", domain: "notdiamond.ai",
+    titlePattern: /^(?=.*\bnot ?diamond\b)(?=.*\b(?:ai|models?|router|routing|llms?|raises|agents?)\b)/i },
+  // Voice and real-time AI: Azure AI Speech and Voice Live compete. LiveKit runs
+  // ChatGPT voice mode. v2: Cloud & Hosting (Sesame, Hume: Models & Labs).
+  { name: "Deepgram", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "competitive_threat"], vcBacked: ["AVP", "Madrona"], addedAt: "2026-12-12", domain: "deepgram.com" },
+  { name: "LiveKit", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Index Ventures", "Altimeter", "Redpoint"], addedAt: "2026-12-12", domain: "livekit.io" },
+  { name: "Sesame", beat: "AI Labs", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Sequoia", "Spark Capital"], addedAt: "2026-12-12", domain: "sesame.com",
+    titlePattern: /\bsesame ai\b|^(?!.*\bsesame street\b)(?=.*\bsesame\b)(?=.*\b(?:voice|ai|glasses|companion|iribe|raises|series [a-z])\b)/i },
+  // CEO and engineers went to Google DeepMind (1/2026, licensing deal); the company
+  // stays independent and sells voice data and evals to labs.
+  { name: "Hume AI", beat: "AI Labs", tier: 3, dealVector: ["technology_dependency"], vcBacked: ["Aegis Ventures"], addedAt: "2026-12-12", domain: "hume.ai",
+    titlePattern: /\bhume ai\b|^(?=.*\bhume\b)(?=.*\b(?:voice|evi|empathic|emotion\w*|octave)\b)/i },
 ];
 
 export function getStaticCompanyNames(beat?: Beat): string[] {
