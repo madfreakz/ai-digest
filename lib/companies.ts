@@ -46,6 +46,12 @@ export interface DiscoveredCompany {
 // Filtered out of both the discoveredCompanies pipeline and tag matching.
 export const DISCOVERY_BLOCKLIST = new Set<string>([
   "sigma computing",
+  // Brands absorbed or shut (2026-12-12 audit); see the COMPANIES header.
+  "windsurf",
+  "helicone",
+  "tabnine",
+  "kind humanoid",
+  "ona",
 ]);
 
 export function isBlockedDiscovery(name: string): boolean {
@@ -118,6 +124,23 @@ export const COMPANIES: TrackedCompany[] = [
   // Biases (CoreWeave), Windsurf (Cognition), Inflection AI (team went to Microsoft).
   // Reka moved to Physical AI (merged with Moonvalley, now builds world models).
   // Cursor and xAI now belong to SpaceX; both names stay tracked.
+  // Rule (2026-12-12): track only brands that still operate. Remove a company that
+  // shuts down or whose brand is folded into its buyer, put its old name in the
+  // buyer's titlePattern if the buyer is tracked, and add it to DISCOVERY_BLOCKLIST.
+  // Keep acquired companies that still run under their own brand.
+  // Audit 2026-12-12: removed Windsurf (now Devin Desktop; alias on Cognition),
+  // Helicone (Mintlify 3/2026, then sold on to Experiential Labs 12/2026, which is
+  // migrating it onto its own gateway), Tabnine (Tricentis,
+  // folded into its platform), Kind Humanoid (1X, 2025). Kept, still own brand:
+  // Cursor and Graphite (SpaceX/Cursor), Hugging Face (NVIDIA, announced 9/2026),
+  // OpenRouter (Stripe, announced 8/2026), Arize AI (Dynatrace), Kilo Code
+  // (Anaconda), Forethought (Zendesk), Cresta (Salesforce, announced 11/2026),
+  // Modular (Qualcomm), Replicate (Cloudflare), Weights & Biases (inside CoreWeave
+  // Forge), World Labs (AMD; Marble ends 1/2027, Atlas continues), Langfuse
+  // (ClickHouse). Licence-and-hire, company still operating: Groq, Poolside
+  // (NVIDIA), Contextual AI, Hume AI (DeepMind). Deals that fell through: Manus
+  // (Meta, unwound 4/2026), Anyscale (Nscale, ended 12/9). AI21 Labs now sells only
+  // its Maestro agent platform.
   // Audit 2026-12-07: Covariant cut to tier 3 (founders and model license went to
   // Amazon in 2024); Sarcos dropped (renamed Palladyne AI, left robot hardware).
   // ── Physical AI — tier 1 ──────────────────────────────────────────────────
@@ -160,7 +183,6 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "XPENG Robotics",   beat: "Physical AI", tier: 2, dealVector: ["competitive_threat", "potential_customer"],   vcBacked: [],                    addedAt: "2026-05-21", domain: "xpeng.com" },
   { name: "May Mobility",     beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: [],                    addedAt: "2026-05-21", domain: "maymobility.com" },
   { name: "Locus Robotics",   beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: [],                    addedAt: "2026-05-21", domain: "locusrobotics.com" },
-  { name: "Kind Humanoid",    beat: "Physical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"],     vcBacked: [],                    addedAt: "2026-05-21", domain: "kindhumanoid.com" },
   { name: "HyperShell",       beat: "Physical AI", tier: 3, dealVector: ["strategic_partner"],                           vcBacked: [],                    addedAt: "2026-05-21" },
   { name: "NanoClaw",         beat: "Physical AI", tier: 3, dealVector: ["strategic_partner"],                           vcBacked: [],                    addedAt: "2026-05-21" },
 
@@ -187,7 +209,6 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Cartesia",          beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Conviction Capital", "NVIDIA"],      addedAt: "2026-05-18", domain: "cartesia.ai" },
   { name: "Modular",           beat: "AI Infrastructure", tier: 1, dealVector: ["technology_dependency", "competitive_threat"], vcBacked: ["General Catalyst"],                 addedAt: "2026-05-18", domain: "modular.com" },
   // AI Infrastructure — tier 2–3
-  { name: "Helicone",    beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"],                         vcBacked: [], addedAt: "2024-01-01" },
   { name: "Braintrust",  beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"],   vcBacked: [], addedAt: "2024-01-01" },
   { name: "Arize AI",    beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"],                         vcBacked: [], addedAt: "2024-01-01" },
   { name: "LlamaIndex",  beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"],                         vcBacked: [], addedAt: "2024-01-01" },
@@ -246,9 +267,10 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Lovable",     beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],  vcBacked: ["CapitalG", "Khosla Ventures", "NVIDIA"], addedAt: "2026-05-18", domain: "lovable.dev" },
   { name: "Vercel",      beat: "Vertical AI", tier: 1, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Accel", "GV", "General Catalyst"],    addedAt: "2026-05-18", domain: "vercel.com" },
   { name: "Replit",      beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],  vcBacked: ["Andreessen Horowitz", "GV"],             addedAt: "2026-05-18", domain: "replit.com" },
-  { name: "Windsurf",    beat: "Vertical AI", tier: 3, dealVector: ["strategic_partner", "competitive_threat"],  vcBacked: ["General Catalyst", "Kleiner Perkins"],  addedAt: "2026-05-18", domain: "windsurf.com" },
   { name: "ElevenLabs",  beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],  vcBacked: ["a16z"],                                 addedAt: "2026-05-18", domain: "elevenlabs.io" },
-  { name: "Cognition",   beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],  vcBacked: ["Lux Capital", "Khosla Ventures"],       addedAt: "2026-05-18", domain: "cognition.ai" },
+  { name: "Cognition",   beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "competitive_threat"],  vcBacked: ["Lux Capital", "Khosla Ventures"],       addedAt: "2026-05-18", domain: "cognition.ai",
+    // Windsurf became Devin Desktop (6/2026); old and new product names count as Cognition.
+    titlePattern: /\bcognition\b|\bwindsurf\b|\bdevin (?:ai|desktop|cloud|cli|review)\b/i },
   { name: "Hebbia",      beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "potential_customer"],  vcBacked: ["Radical Ventures"],                     addedAt: "2026-05-18", domain: "hebbia.ai" },
   // Vertical AI — tier 2–3
   { name: "Ironclad AI", beat: "Vertical AI", tier: 2, dealVector: ["potential_customer", "strategic_partner"], vcBacked: [],                                 addedAt: "2024-01-01" },
@@ -577,7 +599,6 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "Kilo Code", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "kilocode.ai" },
   { name: "Zed", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: ["Sequoia"], addedAt: "2026-12-09", domain: "zed.dev",
     titlePattern: /\bzed (?:editor|industries)\b|\bzed\.dev\b|^(?=.*\bzed\b)(?=.*\b(?:editor|ide|acp|coding agents?)\b)/i },
-  { name: "Tabnine", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "tabnine.com" },
   { name: "Snyk", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "potential_customer"], vcBacked: [], addedAt: "2026-12-09", domain: "snyk.io",
     titlePattern: /^(?=.*\bsnyk\b)(?=.*\b(?:ai|agents?|agentic|copilot|llms?|models?|mcp|coding|vibe[- ]coding|ai-generated code|vibe-coded)\b)/i },
   { name: "Harness", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-09", domain: "harness.io",
@@ -689,8 +710,9 @@ export const COMPANIES: TrackedCompany[] = [
   { name: "LiveKit", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: ["Index Ventures", "Altimeter", "Redpoint"], addedAt: "2026-12-12", domain: "livekit.io" },
   { name: "Sesame", beat: "AI Labs", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Sequoia", "Spark Capital"], addedAt: "2026-12-12", domain: "sesame.com",
     titlePattern: /\bsesame ai\b|^(?!.*\bsesame street\b)(?=.*\bsesame\b)(?=.*\b(?:voice|ai|glasses|companion|iribe|raises|series [a-z])\b)/i },
-  // CEO and engineers went to Google DeepMind (1/2026, licensing deal); the company
-  // stays independent and sells voice data and evals to labs.
+  // CEO and engineers went to Google DeepMind (1/2026, licensing deal). The company
+  // stays independent but ended its TTS and EVI APIs on 11/13; it now sells voice
+  // data, evals and post-training to labs.
   { name: "Hume AI", beat: "AI Labs", tier: 3, dealVector: ["technology_dependency"], vcBacked: ["Aegis Ventures"], addedAt: "2026-12-12", domain: "hume.ai",
     titlePattern: /\bhume ai\b|^(?=.*\bhume\b)(?=.*\b(?:voice|evi|empathic|emotion\w*|octave)\b)/i },
 ];

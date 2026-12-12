@@ -258,6 +258,18 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Hospital chatbot now deploys on Render in one click"), false);
   });
 
+  test("absorbed brands are gone and their old names count as the buyer (2026-12-12)", async () => {
+    const { COMPANIES, isBlockedDiscovery } = await import("../lib/companies");
+    const names = new Set(COMPANIES.map(c => c.name));
+    for (const gone of ["Windsurf", "Helicone", "Tabnine", "Kind Humanoid"]) {
+      assert.equal(names.has(gone), false, gone);
+      assert.equal(isBlockedDiscovery(gone), true, gone);
+    }
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    assert.equal(keep("Windsurf users report malware in extensions"), false);
+    assert.equal(keep("Devin Desktop adds ransomware-safe sandboxes"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());
