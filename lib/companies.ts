@@ -469,6 +469,32 @@ export const COMPANIES: TrackedCompany[] = [
     titlePattern: /^(?=.*\brox\b)(?=.*\b(?:ai|agents?|sales|revenue|salesforce|raises?|series [a-z]|valuation|sequoia)\b)/i },
   { name: "n8n", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["Accel", "Sequoia", "SAP"], addedAt: "2026-12-11", domain: "n8n.io",
     titlePattern: /\bn8n\b/i },
+  // Agent governance, security and identity: Runlayer's category (2026-12-12).
+  // v2: Enterprise Agents (the beat covers agent identity and governance).
+  // Tracked names are exempt from the cybersecurity exclusion, which is the
+  // carve-out for agent governance. Common words need a company cue.
+  { name: "Zenity", beat: "Vertical AI", tier: 1, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["Norwest", "Intel Capital", "SoftBank"], addedAt: "2026-12-12", domain: "zenity.io" },
+  { name: "Noma Security", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["Evolution Equity Partners"], addedAt: "2026-12-12", domain: "noma.security",
+    titlePattern: /\bnoma security\b|^(?!.*\b(?:restaurant|copenhagen|redzepi|chef)\b)(?=.*\bnoma\b)(?=.*\b(?:ai|agents?|agentic|mcp|security|raises?)\b)/i },
+  { name: "Bay", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["Battery Ventures", "YL Ventures", "M12"], addedAt: "2026-12-12", domain: "bay.io",
+    titlePattern: /\bbay\.io\b|^(?!.*\b(?:tampa|green|hudson|monterey|chesapeake|half moon|montego|byron|thunder|botany|san francisco|massachusetts|biscayne) bay\b)(?!.*\bbay area\b)(?=.*\bbay\b)(?=.*\bagents?\b)(?=.*\b(?:raises?|funding|stealth|control plane|secur\w*|battery ventures)\b)/i },
+  { name: "Formal", beat: "Vertical AI", tier: 2, dealVector: ["strategic_partner", "competitive_threat"], vcBacked: ["a16z", "Thrive"], addedAt: "2026-12-12", domain: "joinformal.com",
+    titlePattern: /^(?!.*\bformal (?:verification|methods?|proofs?|complaint|request|education|wear|charges?|investigation|apology|agreement|offer|logic)\b)(?=.*\bformal\b)(?=.*\b(?:least[- ]privilege|mcp|a16z|andreessen|thrive|series a|access proxy)\b)/i },
+  { name: "Cymphony", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat"], vcBacked: ["Sequoia"], addedAt: "2026-12-12" },
+  { name: "Hush Security", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat"], vcBacked: ["Akamai"], addedAt: "2026-12-12" },
+  { name: "Kindo", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-12" },
+  { name: "JetStream", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12",
+    titlePattern: /^(?!.*\bnats\b)(?=.*\bjetstream\b)(?=.*\b(?:ai|agents?|agentic|mcp|governance|raises?)\b)/i },
+  { name: "Baselayer", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat"], vcBacked: ["M13"], addedAt: "2026-12-12" },
+  { name: "WhiteMatter", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat"], vcBacked: [], addedAt: "2026-12-12",
+    titlePattern: /\bwhitematter\b|\bquilr ?ai\b/i },
+  { name: "Mint Security", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Accel", "Dell Technologies Capital"], addedAt: "2026-12-12" },
+  { name: "Mintive", beat: "Vertical AI", tier: 3, dealVector: ["competitive_threat"], vcBacked: ["Cowboy Ventures", "Coatue"], addedAt: "2026-12-12" },
+  // Incumbent agent identity (Auth0 for AI Agents), the rival to Entra Agent ID.
+  { name: "Okta", beat: "Vertical AI", tier: 2, dealVector: ["competitive_threat", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "okta.com",
+    titlePattern: /^(?=.*\b(?:okta|auth0)\b)(?=.*\b(?:ai|agents?|agentic|mcp|non-human|llms?)\b)/i },
+  // AI gateway sold through the Microsoft Marketplace. v2: Cloud & Hosting.
+  { name: "TrueFoundry", beat: "AI Infrastructure", tier: 3, dealVector: ["technology_dependency", "strategic_partner"], vcBacked: [], addedAt: "2026-12-12", domain: "truefoundry.com" },
   // Agent infrastructure (v2: Cloud & Hosting via legacy map)
   { name: "Linq", beat: "AI Infrastructure", tier: 2, dealVector: ["technology_dependency"], vcBacked: ["a16z"], addedAt: "2026-12-11",
     titlePattern: /^(?=.*\blinq\b)(?=.*\b(?:agents?|raises?|funding|series [a-z]|valuation|a16z|andreessen|horowitz)\b)/i },

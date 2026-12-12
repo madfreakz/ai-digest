@@ -194,6 +194,24 @@ describe("isExcludedContent & filterNoisyArticles", () => {
     assert.equal(keep("Kernel raises $60M Series B as browser malware rises"), false);
   });
 
+  test("agent governance names need a company cue (2026-12-12)", () => {
+    const keep = (title: string) => isExcludedContent({ title, source: "example.com", url: "https://example.com/x" }).excluded;
+    // Everyday uses of the names stay excluded.
+    assert.equal(keep("Tampa Bay hospital hit by ransomware as AI agents scramble"), true);
+    assert.equal(keep("Bay Area startup raises $20M for AI agents in endpoint security"), true);
+    assert.equal(keep("Formal verification of AI agents finds ransomware-style exploits"), true);
+    assert.equal(keep("Noma restaurant in Copenhagen hit by ransomware"), true);
+    assert.equal(keep("NATS JetStream cluster abused by malware"), true);
+    assert.equal(keep("Okta breach: ransomware gang claims stolen support files"), true);
+    // The companies are exempt.
+    assert.equal(keep("Bay raises $50M to stop AI agents spreading malware"), false);
+    assert.equal(keep("Formal raises $35M from a16z for least-privilege agent access"), false);
+    assert.equal(keep("Zenity finds Copilot Studio flaw that hijacks agents"), false);
+    assert.equal(keep("Noma Security launches agent access control for MCP"), false);
+    assert.equal(keep("Okta ships Auth0 for AI agents as ransomware groups target tokens"), false);
+    assert.equal(keep("Cymphony raises $30M for AI agent cybersecurity"), false);
+  });
+
   test("tracked company names are unique", async () => {
     const { COMPANIES } = await import("../lib/companies");
     const names = COMPANIES.map(c => c.name.toLowerCase());
