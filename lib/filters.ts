@@ -121,7 +121,16 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   { reason: "roundup", re: new RegExp(`\\b${MONTH}\\s+\\d{1,2}\\s*[–-]\\s*\\d{1,2},?\\s+\\d{4}\\b`, "i") },
   { reason: "roundup", re: /\b(?:deals?|funding|news)\s+tracker\b|\b(?:last|past)\s+(?:two|three|few|\d+)\s+weeks\b/i },
   { reason: "roundup", re: /\b(?:funding|deals?|people)\s+news\b|\bfunding,\s+valuations\b/i },
+  // 2026-12-14 readout: periodic pages that Jev scored near 1.0.
+  // "AI Infrastructure Judgment, Dec 7, 2026": a full date after a comma.
+  { reason: "roundup", re: new RegExp(`,\\s*${MONTH}\\s+\\d{1,2},?\\s+\\d{4}\\b`, "i") },
+  // "Autonomous & Robotics Watch: ...": a named column, not one story.
+  { reason: "roundup", re: /^(?:[\w&]+\s+){1,4}watch\s*:/i },
   { reason: "landing page", re: /\bofficial site\b|\bnews (?:and|&) (?:product )?announcements\b/i },
+  // "Business & funding / AI Pulse": a site section, not a story.
+  { reason: "index page", re: /^(?:business|funding|research|news|policy|startups|industry|enterprise|markets?|deals)(?:\s*(?:&|and)\s*[\w-]+)?\s*[\/·|]/i },
+  // "world-labs-joins-amd · ainews radar": a URL slug as the title marks an aggregator case page.
+  { reason: "index page", re: /^[a-z0-9]+(?:-[a-z0-9]+){2,}\s*(?:[·|\/]|$)/ },
   { reason: "model card", re: /^[\w.]+(?:-[\w.]+)*-\d+(?:\.\d+)?B(?:-A\d+(?:\.\d+)?B)?(?:-[\w.]+)*$/i },
 ];
 

@@ -193,10 +193,51 @@ export async function fetchAllNews(): Promise<ExaArticle[]> {
 // ── Harvest (Digest v2, 2g) ──────────────────────────────────────────────────
 // One daily pull for every beat into a shared pool, instead of a 7-day search
 // per beat. The beat queries are reused as-is (the shadow week compares
-// retrieval on the current taxonomy), the 4 per-beat TechCrunch queries become
-// one broad one, and the window is 72h: Exa can index stories days late, and
-// the pool already holds everything older.
-export const HARVEST_TC_QUERY = "AI companies, models, infrastructure, robotics and agents: launches, partnerships and strategic moves";
+// retrieval on the current taxonomy) and the window is 72h: Exa can index
+// stories days late, and the pool already holds everything older.
+//
+// TechCrunch keeps legacy's exact setup: the 4 per-beat queries, 5 results
+// each, over 7 days. The shadow week ran one broad TechCrunch query over 72h
+// and missed TechCrunch stories legacy found, one of them 7 days old when
+// legacy ran it (2026-12-14 readout). The pool drops repeats, so the longer
+// window only costs a few duplicate pages a day.
+export const HARVEST_TC_WINDOW_HOURS = 7 * 24;
+export const HARVEST_TC_RESULTS = 5;
+
+export interface HarvestExaJob {
+  hint: Beat;
+  query: string;
+  opts: Record<string, unknown>;
+}
+
+/** The harvest's Exa searches for one run. Pure, so tests can check the plan. */
+export function buildHarvestJobs(now: Date, windowHours: number, includeVcBlogs: boolean): HarvestExaJob[] {
+  const startDate = new Date(now.getTime() - windowHours * 60 * 60 * 1000).toISOString();
+  const tcStartDate = new Date(now.getTime() - Math.max(windowHours, HARVEST_TC_WINDOW_HOURS) * 60 * 60 * 1000).toISOString();
+  const text = { maxCharacters: ARTICLE_TEXT_CHARS };
+
+  const jobs: HarvestExaJob[] = [];
+  for (const [beat, queries] of BEAT_QUERIES) {
+    for (const q of queries) {
+      jobs.push({ hint: beat, query: q, opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text } });
+    }
+  }
+  for (const [beat, query] of Object.entries(TC_QUERIES) as Array<[Beat, string]>) {
+    jobs.push({
+      hint: beat,
+      query,
+      opts: { type: "neural", numResults: HARVEST_TC_RESULTS, startPublishedDate: tcStartDate, text, includeDomains: ["techcrunch.com"] },
+    });
+  }
+  if (includeVcBlogs) {
+    jobs.push({
+      hint: "AI Labs",
+      query: "AI startup portfolio company funding announcement",
+      opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text, includeDomains: VC_DOMAINS },
+    });
+  }
+  return jobs;
+}
 
 export interface HarvestExaResult {
   articles: ExaArticle[];
@@ -206,27 +247,7 @@ export interface HarvestExaResult {
 
 export async function fetchHarvestNews(windowHours: number, includeVcBlogs: boolean): Promise<HarvestExaResult> {
   const exa = new Exa(process.env.EXA_API_KEY!);
-  const startDate = new Date(Date.now() - windowHours * 60 * 60 * 1000).toISOString();
-  const text = { maxCharacters: ARTICLE_TEXT_CHARS };
-
-  const jobs: Array<{ hint: Beat; query: string; opts: Record<string, unknown> }> = [];
-  for (const [beat, queries] of BEAT_QUERIES) {
-    for (const q of queries) {
-      jobs.push({ hint: beat, query: q, opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text } });
-    }
-  }
-  jobs.push({
-    hint: "AI Labs",
-    query: HARVEST_TC_QUERY,
-    opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text, includeDomains: ["techcrunch.com"] },
-  });
-  if (includeVcBlogs) {
-    jobs.push({
-      hint: "AI Labs",
-      query: "AI startup portfolio company funding announcement",
-      opts: { type: "neural", numResults: 10, startPublishedDate: startDate, text, includeDomains: VC_DOMAINS },
-    });
-  }
+  const jobs = buildHarvestJobs(new Date(), windowHours, includeVcBlogs);
 
   const seen = new Set<string>();
   const articles: ExaArticle[] = [];

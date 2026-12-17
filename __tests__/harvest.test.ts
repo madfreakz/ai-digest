@@ -11,7 +11,7 @@ import {
 } from "../lib/jev-classify";
 import { admitNewItems, poolKey, runHarvest, runKey, type PoolEntry, type PoolStore } from "../lib/harvest";
 import { collectPublished, compareShadow, renderShadowReport } from "../lib/harvest-report";
-import type { ExaArticle } from "../lib/exa";
+import { buildHarvestJobs, HARVEST_TC_RESULTS, HARVEST_TC_WINDOW_HOURS, type ExaArticle } from "../lib/exa";
 
 // Titles from the 2026-12-07 Jev readout (public headlines).
 const NOISE = [
@@ -30,6 +30,13 @@ const NOISE = [
   "Microsoft AI",
   "AI funding and deals tracker: the last two weeks · Ai Lately",
   "AI funding, valuations and people news: who pays for the race | The Super Intelligence Newsletter",
+  // 2026-12-14 readout: roundup and index pages Jev scored near 1.0.
+  "AI Infrastructure Judgment, Dec 7, 2026 / Flow",
+  "First Close, Dec 15, 2026: CoreWeave Closes $4.3B Loan Rated A-",
+  "Autonomous & Robotics Watch: Physical AI Economy Arrives, Robotics Moves from Demo to Commerce",
+  "Business & funding / AI Pulse",
+  "world-labs-joins-amd · ainews radar",
+  "anthropic-akamai-11b-compute-deal · ainews radar",
 ];
 const STORIES = [
   "Salesforce and Microsoft Unveil Copilotforce, Embedding CRM Workflows Inside Copilot",
@@ -43,6 +50,10 @@ const STORIES = [
   "Anthropic's IPO puts AI's circular financing boom to the test / TechCrunch",
   "NVIDIA and Microsoft Expand Accelerated Computing From Azure to Windows PCs",
   "Atlas goes to a chip fab: GlobalFoundries to test Boston Dynamics' humanoid in production",
+  "Watch: Figure's humanoid sorts packages at a BMW plant",
+  "Funding for AI chip startups hits a record in 2026",
+  "Azure HorizonDB goes GA with vector search in PostgreSQL",
+  "Microsoft and Salesforce Unveil Copilotforce, Embedding CRM Workflows Inside Copilot",
 ];
 
 describe("harvestNoiseReason", () => {
@@ -52,6 +63,28 @@ describe("harvestNoiseReason", () => {
   for (const t of STORIES) {
     test(`keeps: ${t.slice(0, 50)}`, () => assert.equal(harvestNoiseReason(t), null));
   }
+});
+
+describe("buildHarvestJobs TechCrunch depth (2026-12-14 readout)", () => {
+  const now = new Date("2026-12-16T07:30:00Z");
+  const jobs = buildHarvestJobs(now, 72, false);
+  const tc = jobs.filter(j => Array.isArray(j.opts.includeDomains) && (j.opts.includeDomains as string[]).includes("techcrunch.com"));
+
+  test("runs one TechCrunch query per beat, as legacy did", () => {
+    assert.equal(tc.length, 4);
+    assert.equal(new Set(tc.map(j => j.hint)).size, 4);
+    for (const j of tc) assert.equal(j.opts.numResults, HARVEST_TC_RESULTS);
+  });
+
+  test("TechCrunch looks back 7 days while the beat queries stay at 72h", () => {
+    const hoursBack = (j: (typeof jobs)[number]) => (now.getTime() - Date.parse(j.opts.startPublishedDate as string)) / 3_600_000;
+    for (const j of tc) assert.equal(hoursBack(j), HARVEST_TC_WINDOW_HOURS);
+    for (const j of jobs.filter(j => !tc.includes(j))) assert.equal(hoursBack(j), 72);
+  });
+
+  test("the VC-blog query is added only when asked", () => {
+    assert.equal(buildHarvestJobs(now, 72, true).length, jobs.length + 1);
+  });
 });
 
 function verdict(over: Partial<HarvestVerdict> & { meaningful?: number; structural?: number } = {}): HarvestVerdict {
