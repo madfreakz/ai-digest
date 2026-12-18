@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
-import { pickFeaturedArticle, getSynthesisHero, fallbackLead } from "../lib/summarize";
+import { pickFeaturedArticle, getSynthesisHero, fallbackLead, isSameStoryAsLead, dollarAmounts } from "../lib/summarize";
 import type { Digest, DigestArticle } from "../lib/summarize";
 
 function mkArticle(partial: Partial<DigestArticle>): DigestArticle {
@@ -219,5 +219,55 @@ describe("getSynthesisHero (hero == editorial lead)", () => {
     });
     const digest = mkDigest([recent], "https://example.com/not-in-set");
     assert.equal(getSynthesisHero(digest)?.title, "recent-fallback");
+  });
+});
+
+describe("same-story lead memory", () => {
+  const piLead = { storyId: "physical-intelligence-15b-round", title: "Physical Intelligence, a startup building AI brains for real-world robots, raises $1.5B - SiliconANGLE" };
+
+  test("dollarAmounts normalizes units to millions", () => {
+    assert.deepEqual([...dollarAmounts("raises $1.5B")], [1500]);
+    assert.deepEqual([...dollarAmounts("after raising $1.5 billion")], [1500]);
+    assert.deepEqual([...dollarAmounts("$500M Series D and $7 billion valuation")], [500, 7000]);
+  });
+
+  test("same company and same dollar figure is the same story across outlets", () => {
+    const a = mkArticle({
+      title: "Physical Intelligence launches new model after raising $1.5 billion in new round - The Economic Times",
+      storyId: "physical-intelligence-1-5b-funding-pi1",
+      companyTags: ["Physical Intelligence"],
+    });
+    assert.equal(isSameStoryAsLead(a, piLead), true);
+  });
+
+  test("one launch reported with more detail is the same story", () => {
+    const a = mkArticle({ title: "Introducing GPT-6.3 Astra", storyId: "openai-gpt-6-3-astra-launch", companyTags: ["OpenAI"] });
+    const lead = { storyId: "openai-gpt-6-3-astra-audio-video-persistent-mode", title: "OpenAI launches GPT-6.3 Astra with direct audio-video processing" };
+    assert.equal(isSameStoryAsLead(a, lead), true);
+  });
+
+  test("a different story about the same company is not blocked", () => {
+    const a = mkArticle({ title: "Physical Intelligence unveils π1 robot model", storyId: "physical-intelligence-pi1-release", companyTags: ["Physical Intelligence"] });
+    assert.equal(isSameStoryAsLead(a, piLead), false);
+    const b = mkArticle({ title: "OpenAI cuts GPT-7 prices", storyId: "openai-gpt-7-pricing", companyTags: ["OpenAI"] });
+    assert.equal(isSameStoryAsLead(b, { storyId: "openai-gpt-7-launch", title: "OpenAI launches GPT-7" }), false);
+  });
+
+  test("a different company with the same amount is not blocked", () => {
+    const a = mkArticle({ title: "Skild AI raises $1.5B", storyId: "skild-ai-15b-round", companyTags: ["Skild AI"] });
+    assert.equal(isSameStoryAsLead(a, piLead), false);
+  });
+
+  test("pickFeaturedArticle skips a re-led story and takes the next one", () => {
+    const repeat = mkArticle({
+      title: "Physical Intelligence launches new model after raising $1.5 billion",
+      url: "https://example.com/et-pi",
+      storyId: "physical-intelligence-1-5b-funding-pi1",
+      companyTags: ["Physical Intelligence"],
+      impactScore: 9,
+    });
+    const fresh = mkArticle({ title: "Rogo's AI Analyst inside 7 of 8 biggest banks", url: "https://example.com/rogo", storyId: "rogo-banks", companyTags: ["Rogo"], impactScore: 8 });
+    const excluded = { urls: new Set<string>(), storyIds: new Set<string>(), leads: [piLead] };
+    assert.equal(pickFeaturedArticle([repeat, fresh], excluded)?.title, fresh.title);
   });
 });

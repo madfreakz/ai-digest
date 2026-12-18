@@ -126,6 +126,13 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   { reason: "roundup", re: new RegExp(`,\\s*${MONTH}\\s+\\d{1,2},?\\s+\\d{4}\\b`, "i") },
   // "Autonomous & Robotics Watch: ...": a named column, not one story.
   { reason: "roundup", re: /^(?:[\w&]+\s+){1,4}watch\s*:/i },
+  // 2026-12-18 first harvest edition: periodic pages that still got in.
+  // "..., week of December 7, 2026 · Slicast": a weekly issue.
+  { reason: "roundup", re: new RegExp(`\\bweek of\\s+${MONTH}\\s+\\d{1,2}\\b`, "i") },
+  // "2026.50: Apple, Apps, and AI": a numbered weekly issue.
+  { reason: "roundup", re: /^\d{4}\.\d{1,2}\s*:/ },
+  // "Q4 2026 competitive brief": an analyst report, not news.
+  { reason: "report", re: /\bcompetitive\s+(?:brief|landscape|analysis|intelligence)\b|\bQ[1-4]\s+\d{4}\b.*\b(?:brief|briefing|landscape|outlook)\b/i },
   { reason: "landing page", re: /\bofficial site\b|\bnews (?:and|&) (?:product )?announcements\b/i },
   // "Business & funding / AI Pulse": a site section, not a story.
   { reason: "index page", re: /^(?:business|funding|research|news|policy|startups|industry|enterprise|markets?|deals)(?:\s*(?:&|and)\s*[\w-]+)?\s*[\/·|]/i },
@@ -133,6 +140,22 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   { reason: "index page", re: /^[a-z0-9]+(?:-[a-z0-9]+){2,}\s*(?:[·|\/]|$)/ },
   { reason: "model card", re: /^[\w.]+(?:-[\w.]+)*-\d+(?:\.\d+)?B(?:-A\d+(?:\.\d+)?B)?(?:-[\w.]+)*$/i },
 ];
+
+const LIST_SMALL_WORDS = new Set(["a", "an", "and", "the", "of", "in", "on", "for", "to", "vs", "with"]);
+
+// "Skydive, The Transition Period, Claude Widgets": a newsletter issue titled
+// by its topics. Three or more comma segments, each a short title-case noun
+// phrase. A lowercase verb ("Boston Dynamics, GF expand Spot deployment, plan
+// Atlas testing") marks a real headline and keeps it.
+export function isTopicListTitle(title: string): boolean {
+  const segments = title.split(/,\s*/);
+  if (segments.length < 3) return false;
+  return segments.every(seg => {
+    const words = seg.trim().split(/\s+/).filter(Boolean);
+    return words.length >= 1 && words.length <= 4 && !/[:;|!?$·]/.test(seg) &&
+      words.every(w => LIST_SMALL_WORDS.has(w.toLowerCase()) || /[A-Z0-9]/.test(w));
+  });
+}
 
 export function harvestNoiseReason(title: string): string | null {
   const t = (title ?? "").trim();
@@ -142,6 +165,7 @@ export function harvestNoiseReason(title: string): string | null {
   for (const rule of HARVEST_NOISE_TITLE) {
     if (rule.re.test(t)) return rule.reason;
   }
+  if (isTopicListTitle(t)) return "roundup";
   return null;
 }
 

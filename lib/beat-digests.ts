@@ -631,6 +631,7 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
       ? {
           urls: new Set(priorLeads.map(e => normalizeUrl(e.url))),
           storyIds: new Set(priorLeads.map(e => e.storyId.toLowerCase())),
+          leads: priorLeads.map(e => ({ storyId: e.storyId, title: e.title })),
         }
       : undefined;
 

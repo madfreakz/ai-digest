@@ -256,12 +256,56 @@ export function isFutureDated(article: DigestArticle, now = Date.now()): boolean
 export interface LeadExclusion {
   urls?: Set<string>;
   storyIds?: Set<string>;
+  /** Prior leads, for same-story matching across outlets (different URL and storyId). */
+  leads?: Array<{ storyId: string; title: string }>;
+}
+
+const tokens = (text: string): string[] =>
+  text.toLowerCase().replace(/(\d)-(?=\d)/g, "$1").split(/[^a-z0-9]+/).filter(Boolean);
+
+const AMOUNT_RE = /\$\s?(\d+(?:\.\d+)?)\s?(trillion|billion|million|tn|bn|mn|t|b|m)\b/gi;
+const AMOUNT_SCALE: Record<string, number> = { t: 1e6, tn: 1e6, trillion: 1e6, b: 1e3, bn: 1e3, billion: 1e3, m: 1, mn: 1, million: 1 };
+
+/** Dollar figures in a headline, in millions ("$1.5B" and "$1.5 billion" both give 1500). */
+export function dollarAmounts(text: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of text.matchAll(AMOUNT_RE)) out.add(Math.round(parseFloat(m[1]) * AMOUNT_SCALE[m[2].toLowerCase()]));
+  return out;
+}
+
+// The same event re-led under a new outlet's URL and a new storyId (Physical
+// Intelligence's $1.5B raise led 2026-12-17 and 12-18 as
+// "physical-intelligence-15b-round" then "physical-intelligence-1-5b-funding-pi1").
+// Same story = one of the article's companies is named in the prior lead, and
+// either a dollar figure repeats or most of the shorter storyId's non-company
+// words appear in the other.
+export function isSameStoryAsLead(article: DigestArticle, lead: { storyId: string; title: string }): boolean {
+  const leadWords = new Set([...tokens(lead.title), ...tokens(lead.storyId)]);
+  const named = article.companyTags.some(tag => {
+    const words = tokens(tag);
+    return words.length > 0 && words.every(w => leadWords.has(w));
+  });
+  if (!named) return false;
+
+  const leadAmounts = dollarAmounts(lead.title);
+  for (const a of dollarAmounts(article.title)) if (leadAmounts.has(a)) return true;
+
+  const companyWords = new Set(article.companyTags.flatMap(tokens));
+  const eventA = new Set(tokens(article.storyId).filter(w => !companyWords.has(w)));
+  const eventB = new Set(tokens(lead.storyId).filter(w => !companyWords.has(w)));
+  // Containment, not Jaccard: "gpt-6-3-astra-launch" vs
+  // "gpt-6-3-astra-audio-video-persistent-mode" is one launch with more detail.
+  let shared = 0;
+  for (const w of eventA) if (eventB.has(w)) shared++;
+  const smaller = Math.min(eventA.size, eventB.size);
+  return shared >= 2 && smaller > 0 && shared / smaller >= 0.75;
 }
 
 function isExcludedLead(article: DigestArticle, excluded?: LeadExclusion): boolean {
   if (!excluded) return false;
   if (excluded.urls?.has(normalizeUrl(article.url))) return true;
   if (excluded.storyIds?.has(article.storyId.toLowerCase())) return true;
+  if (excluded.leads?.some(lead => isSameStoryAsLead(article, lead))) return true;
   return false;
 }
 

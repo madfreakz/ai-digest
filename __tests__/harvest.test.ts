@@ -37,6 +37,12 @@ const NOISE = [
   "Business & funding / AI Pulse",
   "world-labs-joins-amd · ainews radar",
   "anthropic-akamai-11b-compute-deal · ainews radar",
+  // 2026-12-18 first harvest edition
+  "Neocloud Funding Squeeze: Nscale Stalls and CoreWeave Raises, week of December 7, 2026 · Slicast",
+  "AI workflow and agent automation platforms: Q4 2026 competitive brief | grxwth.io",
+  "Skydive, The Transition Period, Claude Widgets",
+  "iOS and AI, The App Inversion, AI Abstraction",
+  "2026.50: Apple, Apps, and AI",
 ];
 const STORIES = [
   "Salesforce and Microsoft Unveil Copilotforce, Embedding CRM Workflows Inside Copilot",
@@ -54,6 +60,10 @@ const STORIES = [
   "Funding for AI chip startups hits a record in 2026",
   "Azure HorizonDB goes GA with vector search in PostgreSQL",
   "Microsoft and Salesforce Unveil Copilotforce, Embedding CRM Workflows Inside Copilot",
+  "Boston Dynamics, GF expand Spot deployment, plan Atlas testing",
+  "Weight Space Labs unveils Theta, an AI model trained on 50,000 neural networks",
+  "Alibaba's Qwen team unveils Qwen-SVG, an AI model that generates images, animation, text, and sound as code",
+  "Nvidia beats Q3 2026 estimates as data center sales climb",
 ];
 
 describe("harvestNoiseReason", () => {
