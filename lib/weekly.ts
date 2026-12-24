@@ -326,7 +326,7 @@ export function buildWeeklyEmailHtml(weekly: WeeklyDigest): string {
       .map(url => {
         const ref = weekly.stories[url];
         if (!ref) return "";
-        return `<li style="margin:0 0 6px;"><a href="${escapeHtml(ref.url)}" style="color:${ACCENT};font-size:13px;font-weight:600;text-decoration:none;">${escapeHtml(displayTitle(ref.title))}</a> <span style="color:${TEXT_LOW};font-size:12px;">(${escapeHtml(ref.source)})</span></li>`;
+        return `<li style="margin:0 0 6px;"><a href="${escapeHtml(ref.url)}" style="color:${ACCENT};font-size:13px;font-weight:600;text-decoration:none;">${escapeHtml(displayTitle(ref.title, ref.source))}</a> <span style="color:${TEXT_LOW};font-size:12px;">(${escapeHtml(ref.source)})</span></li>`;
       })
       .filter(Boolean)
       .join("");

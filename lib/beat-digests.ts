@@ -2,8 +2,9 @@ import { kv } from "@vercel/kv";
 import type { Beat } from "./companies";
 import { BEAT_NAMES } from "./beats";
 import type { DigestArticle, Digest, DigestSynthesis, DiscoveredCompanyResult } from "./summarize";
-import { generateDigest as generateBeatDigest, generateEditorialSynthesis, pickFeaturedArticle, fallbackLead } from "./summarize";
-import { fetchAllNews, fetchBeatNews, fetchVcBlogArticles, normalizeUrl } from "./exa";
+import { generateDigest as generateBeatDigest, generateEditorialSynthesis } from "./summarize";
+import { carryStaleMarks, chooseVerifiedLead } from "./lead-check";
+import { fetchAllNews, fetchBeatNews, fetchStoryCoverage, fetchVcBlogArticles, normalizeUrl } from "./exa";
 import type { DiscoveredCompany } from "./companies";
 import { isBlockedDiscovery, isPlausibleDomain } from "./companies";
 import { KV_CONFIGURED, DISCOVERED_INDEX_KEY } from "./kv-config";
@@ -621,6 +622,7 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
   allArticles = await dropBrokenOgImages(allArticles);
 
   let synthesis: Digest["synthesis"] | undefined;
+  let leadUrl: string | undefined;
   const generatedAt = new Date().toISOString();
   const todayPt = ptDateKey(generatedAt);
 
@@ -635,9 +637,14 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
         }
       : undefined;
 
-    // Freshness-first with cross-day lead memory: avoid repeating yesterday's
-    // lead when fresher unseen stories exist.
-    const featured = pickFeaturedArticle(allArticles, excluded) ?? fallbackLead(allArticles, excluded);
+    // Freshness-first with cross-day lead memory, then a coverage check so a
+    // repost of old news can't lead. The published edition is still yesterday's.
+    allArticles = carryStaleMarks(allArticles, (await getPublishedDigest())?.articles ?? []);
+    const verified = await chooseVerifiedLead(allArticles, excluded, fetchStoryCoverage);
+    allArticles = verified.articles;
+    const featured = verified.lead;
+    leadUrl = featured.url;
+    console.log(`[lead-check] lead "${featured.title.slice(0, 80)}" (${featured.source}) after ${verified.searches} search(es)`);
     try {
       if (KV_CONFIGURED) {
         const cachedSynthesis = await kv.get<DigestSynthesis>(SYNTHESIS_KEY);
@@ -675,6 +682,7 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
   return {
     articles: allArticles,
     generatedAt,
+    leadUrl,
     synthesis,
   };
 }

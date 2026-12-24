@@ -91,7 +91,7 @@ function featuredBlock(a: DigestArticle, showNew: boolean, thesis?: string): str
   const beatColor = BEAT_COLORS[a.beat] ?? ACCENT;
   const catColor  = CATEGORY_COLORS[a.category] ?? CATEGORY_COLORS.General;
   const url       = escapeHtml(a.url);
-  const title     = escapeHtml(displayTitle(a.title));
+  const title     = escapeHtml(displayTitle(a.title, a.source));
   const summary   = escapeHtml(a.summary);
   const soWhatText = a.bdRelevance?.trim() || thesis?.trim() || "";
   const soWhat    = soWhatText
@@ -150,7 +150,7 @@ const BEAT_ORDER: Beat[] = BEAT_DISPLAY_ORDER;
 function beatRow(a: DigestArticle, last: boolean, showNew: boolean): string {
   const borderStyle = last ? "none" : `1px solid ${BORDER}`;
   const url = escapeHtml(a.url);
-  const title = escapeHtml(displayTitle(a.title));
+  const title = escapeHtml(displayTitle(a.title, a.source));
   const soWhat = escapeHtml(a.bdRelevance?.trim() || firstSentence(a.summary));
   const logo = absoluteLogo(a.companyLogoUrl);
   const logoCell = logo

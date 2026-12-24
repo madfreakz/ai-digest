@@ -133,6 +133,15 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   { reason: "roundup", re: /^\d{4}\.\d{1,2}\s*:/ },
   // "Q4 2026 competitive brief": an analyst report, not news.
   { reason: "report", re: /\bcompetitive\s+(?:brief|landscape|analysis|intelligence)\b|\bQ[1-4]\s+\d{4}\b.*\b(?:brief|briefing|landscape|outlook)\b/i },
+  // 2026-12-24 readout: standing pages with a fresh crawl date.
+  // "The AI Insider Funding Pulse": a recurring deal list.
+  { reason: "roundup", re: /\b(?:funding|deals?|news|market)\s+pulse\b/i },
+  // "1X Technologies · Companies · Physical AI Atlas": a directory entry.
+  { reason: "company profile", re: /\s[·|\/]\s+companies(?:\s+[·|\/]|\s*$)/i },
+  // "Agility Robotics humanoid robots: models, customers, funding": three or more bare topics.
+  { reason: "company profile", re: /:\s*(?:(?:and\s+|&\s*)?(?:models?|products?|customers?|funding|pricing|specs?|valuation|investors?|competitors?|founders?|team|news)\s*(?:,\s*|\s+(?=and\b|&)|$)){3,}$/i },
+  // "raising up to at .5B…": the site's template ate "$4B" and "$14".
+  { reason: "broken title", re: /(?:^|\s)\.\d+\s?[BMK]\b/i },
   { reason: "landing page", re: /\bofficial site\b|\bnews (?:and|&) (?:product )?announcements\b/i },
   // "Business & funding / AI Pulse": a site section, not a story.
   { reason: "index page", re: /^(?:business|funding|research|news|policy|startups|industry|enterprise|markets?|deals)(?:\s*(?:&|and)\s*[\w-]+)?\s*[\/·|]/i },
@@ -157,6 +166,16 @@ export function isTopicListTitle(title: string): boolean {
   });
 }
 
+const TRACKED_NAME_SET = new Set(COMPANIES.map(c => c.name.toLowerCase()));
+const DIRECTORY_SITE_RE = /(?:weekly|daily|atlas|wiki|directory|database|tracker|observatory|profiles?|index)$/i;
+
+// "Figure AI · RoboWeekly": a bare company name plus a directory-style site
+// name. A product after the company ("Anthropic | Claude Opus 5.6") is news.
+function isCompanyProfileTitle(title: string): boolean {
+  const segments = title.split(/\s+[·|]\s+/);
+  return segments.length === 2 && TRACKED_NAME_SET.has(segments[0].trim().toLowerCase()) && DIRECTORY_SITE_RE.test(segments[1].trim());
+}
+
 export function harvestNoiseReason(title: string): string | null {
   const t = (title ?? "").trim();
   if (!t) return "empty title";
@@ -166,6 +185,7 @@ export function harvestNoiseReason(title: string): string | null {
     if (rule.re.test(t)) return rule.reason;
   }
   if (isTopicListTitle(t)) return "roundup";
+  if (isCompanyProfileTitle(t)) return "company profile";
   return null;
 }
 

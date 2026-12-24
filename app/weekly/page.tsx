@@ -40,7 +40,7 @@ export default async function WeeklyPage() {
                       return (
                         <li key={url}>
                           <a href={ref.url} target="_blank" rel="noopener noreferrer">
-                            {displayTitle(ref.title)}
+                            {displayTitle(ref.title, ref.source)}
                           </a>{" "}
                           <span>({ref.source})</span>
                         </li>

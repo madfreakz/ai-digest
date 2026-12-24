@@ -352,3 +352,23 @@ describe("shadow comparison", () => {
     assert.match(md, /\| roundup \| 1 \|/);
   });
 });
+
+describe("harvestNoiseReason: profile pages and broken titles (2026-12-24 readout)", () => {
+  const drop = [
+    "Figure AI · RoboWeekly",
+    "1X Technologies · Companies · Physical AI Atlas",
+    "Agility Robotics humanoid robots: models, customers, funding",
+    "The AI Insider Funding Pulse",
+    "AI neocloud Lambda raising up to at .5B… · AGI Hunt",
+  ];
+  const keep = [
+    "Anthropic | Claude Opus 5.6",
+    "Figure AI raises $1B to scale humanoid production · RoboWeekly",
+    "Figure signs three deals: customers, funding and a new factory in Texas",
+    "Lambda raising up to $4B at $14.5B valuation",
+    "Nvidia grows data center revenue by 0.5B in a quarter",
+    "Companies race to secure GPU supply as prices climb",
+  ];
+  for (const t of drop) test(`drops: ${t.slice(0, 50)}`, () => assert.notEqual(harvestNoiseReason(t), null));
+  for (const t of keep) test(`keeps: ${t.slice(0, 50)}`, () => assert.equal(harvestNoiseReason(t), null));
+});
