@@ -16,7 +16,7 @@ const MAX_HEADLINE = 120;
 export default async function OpengraphImage() {
   const digest = await getPublishedDigest();
   const lead = digest ? getSynthesisHero(digest) : undefined;
-  const raw = lead ? displayTitle(lead.title) : "Daily intelligence on frontier AI, with BD signal";
+  const raw = lead ? displayTitle(lead.title, lead.source) : "Daily intelligence on frontier AI, with BD signal";
   const headline = raw.length > MAX_HEADLINE ? `${raw.slice(0, MAX_HEADLINE - 1).trimEnd()}…` : raw;
   const edition = digest ? formatEditionDate(digest.generatedAt) : "";
 

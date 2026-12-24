@@ -71,3 +71,27 @@ describe("displayTitle", () => {
     assert.equal(displayTitle("Jev | TechCrunch"), "Jev | TechCrunch");
   });
 });
+
+describe("displayTitle with the source's domain", () => {
+  const cases: Array<[string, string, string]> = [
+    ["Infomarine On-Line Maritime News - CoreWeave stock surges amid fresh $2 billion investment from Nvidia", "infomarine.net", "CoreWeave stock surges amid fresh $2 billion investment from Nvidia"],
+    ["GMT EIGHT - Latest - Baidu: ERNIE 5.5 Flash Base officially open-sourced", "gmteight.com", "Baidu: ERNIE 5.5 Flash Base officially open-sourced"],
+    ["9DOF | AI2 Robotics to supply 1,000 robots to HKC for nearly US$75m (nearly RMB500m)", "9dof.com", "AI2 Robotics to supply 1,000 robots to HKC for nearly US$75m (nearly RMB500m)"],
+    ["Noetra's first FRONTia models: 110B and 226B LLMs · MEKAWIRE", "mekawire.com", "Noetra's first FRONTia models: 110B and 226B LLMs"],
+    ["Clio passes US$600m in annual recurring revenue as its AI product takes off – Innovation Leader", "innovationleader.co.uk", "Clio passes US$600m in annual recurring revenue as its AI product takes off"],
+    ["Physical Intelligence: Physical Intelligence launches new model after raising $1.5 billion in new round", "economictimes.indiatimes.com", "Physical Intelligence launches new model after raising $1.5 billion in new round"],
+  ];
+  for (const [title, source, want] of cases) test(want.slice(0, 50), () => assert.equal(displayTitle(title, source), want));
+
+  test("keeps a segment that is not the site's name", () => {
+    const t = "Boston Dynamics – Hyundai deal closes with full ownership";
+    assert.equal(displayTitle(t, "akm.ru"), t);
+  });
+  test("keeps a company's own headline that starts with its name", () => {
+    const t = "Databricks open-sources Unity Ontology – its context layer for AI agents";
+    assert.equal(displayTitle(t, "databricks.com"), t);
+  });
+  test("keeps the title when stripping would leave a stub", () => {
+    assert.equal(displayTitle("Vercel - Ship 2026", "vercel.com"), "Vercel - Ship 2026");
+  });
+});

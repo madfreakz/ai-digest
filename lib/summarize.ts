@@ -38,6 +38,9 @@ export interface DigestArticle {
   // Transient flag set in the server component when this article is new
   // since the previous publish. Not persisted to KV.
   isNew?: boolean;
+  // Set by the lead check (lib/lead-check.ts) when a recently dated article
+  // repeats older news: the earliest report found. Never leads, never NEW.
+  firstReportedAt?: string;
 }
 
 export interface DigestSynthesis {
@@ -50,6 +53,7 @@ export interface DigestSynthesis {
 export interface Digest {
   articles: DigestArticle[];
   generatedAt: string;
+  leadUrl?: string; // the verified lead (lib/lead-check.ts); holds even if synthesis fails
   synthesis?: DigestSynthesis;
 }
 
@@ -263,7 +267,7 @@ export interface LeadExclusion {
 const tokens = (text: string): string[] =>
   text.toLowerCase().replace(/(\d)-(?=\d)/g, "$1").split(/[^a-z0-9]+/).filter(Boolean);
 
-const AMOUNT_RE = /\$\s?(\d+(?:\.\d+)?)\s?(trillion|billion|million|tn|bn|mn|t|b|m)\b/gi;
+const AMOUNT_RE = /(?:\$|\bUSD)\s?(\d+(?:\.\d+)?)\s?(trillion|billion|million|tn|bn|mn|t|b|m)\b/gi;
 const AMOUNT_SCALE: Record<string, number> = { t: 1e6, tn: 1e6, trillion: 1e6, b: 1e3, bn: 1e3, billion: 1e3, m: 1, mn: 1, million: 1 };
 
 /** Dollar figures in a headline, in millions ("$1.5B" and "$1.5 billion" both give 1500). */
@@ -309,16 +313,21 @@ function isExcludedLead(article: DigestArticle, excluded?: LeadExclusion): boole
   return false;
 }
 
-export function pickFeaturedArticle(
-  articles: DigestArticle[],
-  excluded?: LeadExclusion,
-): DigestArticle | undefined {
-  const now = Date.now();
-  const recent = articles.filter(a =>
+/** Stories eligible to lead: under 48h old, not future-dated, not old news, not a recent lead. */
+export function leadCandidates(articles: DigestArticle[], excluded?: LeadExclusion, now = Date.now()): DigestArticle[] {
+  return articles.filter(a =>
+    !a.firstReportedAt &&
     !isFutureDated(a, now) &&
     now - new Date(a.publishedAt).getTime() < 48 * 60 * 60 * 1000 &&
     !isExcludedLead(a, excluded),
   );
+}
+
+export function pickFeaturedArticle(
+  articles: DigestArticle[],
+  excluded?: LeadExclusion,
+): DigestArticle | undefined {
+  const recent = leadCandidates(articles, excluded);
   // If no recent articles qualify, return undefined — callers fall back to fallbackLead
   if (recent.length === 0) return undefined;
   return recent.reduce<DigestArticle | undefined>((best, a) => {
@@ -334,8 +343,8 @@ export function pickFeaturedArticle(
 export function fallbackLead(articles: DigestArticle[], excluded?: LeadExclusion): DigestArticle {
   const now = Date.now();
   return (
-    articles.find(a => !isFutureDated(a, now) && !isExcludedLead(a, excluded)) ??
-    articles.find(a => !isFutureDated(a, now)) ??
+    articles.find(a => !a.firstReportedAt && !isFutureDated(a, now) && !isExcludedLead(a, excluded)) ??
+    articles.find(a => !a.firstReportedAt && !isFutureDated(a, now)) ??
     articles[0]
   );
 }
@@ -356,11 +365,11 @@ const HERO_FRESHNESS_MS = 48 * 60 * 60 * 1000;
 // pickFeaturedArticle's pick. The fallback below only covers legacy/missing
 // synthesis and uses the same deterministic pick, so it stays consistent.
 export function getSynthesisHero(digest: Digest): DigestArticle | undefined {
-  const url = digest.synthesis?.featuredArticleUrl;
+  const url = digest.synthesis?.featuredArticleUrl ?? digest.leadUrl;
   if (url) {
     const match = digest.articles.find(a => a.url === url);
     if (match) return match;
-    console.log(`[hero] synthesis featuredArticleUrl not found in article set — falling back to pickFeaturedArticle`);
+    console.log(`[hero] lead URL not found in article set — falling back to pickFeaturedArticle`);
   }
   return pickFeaturedArticle(digest.articles) ?? fallbackLead(digest.articles);
 }

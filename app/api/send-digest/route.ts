@@ -5,7 +5,7 @@ import { Resend } from "resend";
 export const dynamic = "force-dynamic";
 import { requireCronAuth } from "@/lib/auth";
 import { buildEmailHtml } from "@/lib/email";
-import { normalizeUrl } from "@/lib/exa";
+import { markNewStories } from "@/lib/new-stories";
 
 export async function GET(req: Request) {
   const authError = requireCronAuth(req);
@@ -46,16 +46,8 @@ export async function GET(req: Request) {
       getPreviousDigest(),
     ]);
     const staleBeats = freshness.filter(f => f.stale).map(f => f.beat);
-    const priorIds = previous ? new Set(previous.articles.map(a => a.storyId)) : null;
-    const priorUrls = previous ? new Set(previous.articles.map(a => normalizeUrl(a.url))) : null;
-    const emailDigest = priorIds && priorUrls
-      ? {
-          ...digest,
-          articles: digest.articles.map(a => ({
-            ...a,
-            isNew: !priorIds.has(a.storyId) && !priorUrls.has(normalizeUrl(a.url)),
-          })),
-        }
+    const emailDigest = previous
+      ? { ...digest, articles: markNewStories(digest.articles, previous.articles) }
       : digest;
 
     const html = buildEmailHtml(emailDigest, staleBeats);

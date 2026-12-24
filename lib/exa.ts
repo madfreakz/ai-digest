@@ -83,6 +83,14 @@ export function normalizeUrl(raw: string): string {
   }
 }
 
+/**
+ * An Exa result with no date gets the earliest date its search allowed. It used
+ * to get today's, which made undated pages look like the freshest news.
+ */
+export function undatedAs(publishedDate: string | null | undefined, windowStart: string): string {
+  return publishedDate ?? new Date(windowStart).toISOString();
+}
+
 async function withRetry<T>(fn: () => Promise<T>, maxAttempts = 3, baseDelay = 500): Promise<T> {
   let lastErr: unknown;
   for (let i = 0; i < maxAttempts; i++) {
@@ -150,7 +158,7 @@ async function runBeatQueries(
             results.push({
               title: item.title ?? "Untitled",
               url: item.url,
-              publishedAt: item.publishedDate ?? new Date().toISOString(),
+              publishedAt: undatedAs(item.publishedDate, startDate),
               text: (item as Record<string, unknown>).text as string | undefined,
               source: hostname,
               ogImage: image ?? null,
@@ -270,7 +278,7 @@ export async function fetchHarvestNews(windowHours: number, includeVcBlogs: bool
           articles.push({
             title: item.title ?? "Untitled",
             url: item.url,
-            publishedAt: item.publishedDate ?? new Date().toISOString(),
+            publishedAt: undatedAs(item.publishedDate, opts.startPublishedDate as string),
             text: (item as Record<string, unknown>).text as string | undefined,
             source: hostname,
             ogImage: ((item as Record<string, unknown>).image as string | null) ?? null,
@@ -316,7 +324,7 @@ export async function fetchVcBlogArticles(): Promise<ExaArticle[]> {
       vcArticles.push({
         title: item.title ?? "Untitled",
         url: item.url,
-        publishedAt: item.publishedDate ?? new Date().toISOString(),
+        publishedAt: undatedAs(item.publishedDate, startDate),
         text: (item as Record<string, unknown>).text as string | undefined,
         source: hostname,
         ogImage: image ?? null,
@@ -328,4 +336,22 @@ export async function fetchVcBlogArticles(): Promise<ExaArticle[]> {
     console.error("[exa] VC blog query failed:", err instanceof Error ? err.message : String(err));
     return [];
   }
+}
+
+const COVERAGE_LOOKBACK_DAYS = 365;
+
+/** Who else reported this story, over the past year (lib/lead-check.ts). One search. */
+export async function fetchStoryCoverage(story: { title: string; summary: string }): Promise<Array<{ title: string; url: string; publishedAt: string; text?: string }>> {
+  const exa = new Exa(process.env.EXA_API_KEY!);
+  const startPublishedDate = new Date(Date.now() - COVERAGE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const query = `${story.title}. ${story.summary}`.slice(0, 400);
+  const result = await withRetry(() =>
+    exa.searchAndContents(query, { type: "auto", numResults: 10, startPublishedDate, text: { maxCharacters: 500 } } as any),
+  );
+  // Undated results say nothing about when the story broke.
+  return result.results.flatMap(item =>
+    item.publishedDate
+      ? [{ title: item.title ?? "", url: item.url, publishedAt: item.publishedDate, text: (item as Record<string, unknown>).text as string | undefined }]
+      : [],
+  );
 }
