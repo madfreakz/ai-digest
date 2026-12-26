@@ -372,3 +372,50 @@ describe("harvestNoiseReason: profile pages and broken titles (2026-12-24 readou
   for (const t of drop) test(`drops: ${t.slice(0, 50)}`, () => assert.notEqual(harvestNoiseReason(t), null));
   for (const t of keep) test(`keeps: ${t.slice(0, 50)}`, () => assert.equal(harvestNoiseReason(t), null));
 });
+
+describe("trusted sources in the harvest", () => {
+  const judge = (a: { url: string }) =>
+    a.url.includes("khumly") ? { role: "blocked" as const, host: "khumly.com", reason: "unlisted" as const } : { role: "full" as const, host: "ft.com" };
+
+  test("a blocked story is counted and never pooled", () => {
+    const items = [
+      { article: article("https://khumly.com/news/sierra", "Sierra raises $1.75 billion for customer service AI agents"), origin: "exa" as const },
+      { article: article("https://ft.com/a", "SAP to buy Pigment in a planning software deal"), origin: "rss" as const },
+    ];
+    const withJudge = admitNewItems(items, new Set(), NOW, judge);
+    assert.deepEqual(withJudge.entries.map(e => e.url), ["https://ft.com/a"]);
+    assert.deepEqual(withJudge.blocked, [{ host: "khumly.com", reason: "unlisted" }]);
+    assert.equal(admitNewItems(items, new Set(), NOW).entries.length, 2);
+  });
+
+  test("a small company's deal release is kept only as evidence for other outlets", () => {
+    const wire = (title: string) => admitNewItems([{ article: article("https://www.businesswire.com/x", title), origin: "exa" }], new Set(), NOW,
+      () => ({ role: "blocked", host: "businesswire.com", reason: "wire-untracked" }));
+    const deal = wire("Mujin Secures $168 Million in Series D Extension");
+    assert.equal(deal.entries[0].filtered, "wire-untracked");
+    assert.equal(deal.entries[0].text, undefined);
+    assert.equal(wire("Mujin Names New Marketing Chief").entries.length, 0);
+  });
+
+  test("the run record names blocked sites, and a 7-day backfill fits in one 1 MB request", async () => {
+    const store = memoryStore();
+    const many = Array.from({ length: 1000 }, (_, i) => article(`https://techcrunch.com/2026/12/07/story-${i}`, `OpenAI ships model number ${i} with a fairly long headline for size`));
+    const summary = await runHarvest({
+      now: NOW,
+      trusted: true,
+      deps: {
+        store,
+        alert: async () => {},
+        fetchRss: async () => many,
+        fetchExa: async () => ({ articles: [article("https://khumly.com/a", "Sierra raises $1.75 billion"), article("https://khumly.com/b", "CoreWeave lines up $9.5 billion")], searches: 21, failures: 0 }),
+        classify: async (items) => new Map(items.map((it, i) => [it.url, { verdict: verdict({ meaningful: i % 4 === 0 ? 0.9 : 0.1 }), cost: 0 }])),
+      },
+    });
+    assert.equal(summary.blocked, 2);
+    assert.deepEqual(summary.blockedSites, { "khumly.com": 2 });
+    const stored = store.data.get(poolKey("2026-12-08")) as PoolEntry[];
+    assert.equal(stored.length, 1000);
+    assert.equal(stored.filter(e => e.text).length, 250);
+    assert.ok(JSON.stringify(stored).length < 1_000_000, String(JSON.stringify(stored).length));
+  });
+});

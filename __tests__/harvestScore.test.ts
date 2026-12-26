@@ -160,3 +160,75 @@ describe("buildBeatFromPool (Jev-only gate)", () => {
     );
   });
 });
+
+describe("buildBeatFromPool with trusted sources", () => {
+  const at = (n: number, url: string, title: string, opts: Parameters<typeof entry>[1] = {}): PoolEntry => ({
+    ...entry(n, opts), key: url, url, title, source: new URL(url).hostname.replace(/^www\./, ""),
+  });
+  const run = (pool: PoolEntry[], over: Record<string, unknown> = {}) =>
+    buildBeatFromPool("AI Labs", {
+      now: NOW,
+      trusted: true,
+      deps: {
+        ...deps(pool, memoryStore(), fakeScorer()),
+        group: async (items: unknown[]) => items.map((_, i) => ({ members: [i], type: "product" as const })),
+        published: async () => [],
+        ...over,
+      },
+    });
+  const good = (n: number, opts: Parameters<typeof entry>[1] = {}) => at(n, `https://techcrunch.com/${n}`, `Story ${n}`, opts);
+
+  test("an unlisted story already in the pool is not published", async () => {
+    const r = await run([good(1), at(2, "https://khumly.com/news/sierra", "Sierra raises $1.75 billion")]);
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
+  });
+
+  test("near misses fill a quiet section; clear rejects never do", async () => {
+    const r = await run([
+      ...[1, 2, 3, 4].map(n => good(n)),
+      good(5, { keep: false, meaningful: 0.6 }),
+      good(6, { keep: false, meaningful: 0.3 }),
+      good(7, { keep: false, meaningful: 0.45 }),
+    ]);
+    assert.deepEqual(r.articles.map(a => a.title).sort(), ["Story 1", "Story 2", "Story 3", "Story 4", "Story 5"]);
+    assert.equal(r.stats.backfilled, 1);
+  });
+
+  test("near misses stay out once the section has 6", async () => {
+    const r = await run([...[1, 2, 3, 4, 5, 6].map(n => good(n)), good(7, { keep: false, meaningful: 0.69 })]);
+    assert.equal(r.articles.length, 6);
+  });
+
+  test("old news is dropped", async () => {
+    const r = await run([good(1), at(2, "https://www.ft.com/x", "Sierra raises $1.75 billion at a $30 billion valuation")], {
+      published: async () => [{ url: "https://techcrunch.com/sierra", title: "Sierra doubles valuation to $30B", companyTags: ["Sierra"], firstRun: "2026-11-25" }],
+    });
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
+  });
+
+  test("a supporting source's deal needs a second source anywhere in the pool, even a small company's own release", async () => {
+    const tnw = at(2, "https://thenextweb.com/mujin", "Mujin raises $168M to expand the software that runs factory robots");
+    const wire = { ...at(3, "https://www.businesswire.com/mujin", "Mujin Secures $168 Million in Series D Extension", { keep: false, filtered: "wire-untracked" }), beat: null };
+    assert.deepEqual((await run([good(1), tnw])).articles.map(a => a.url), ["https://techcrunch.com/1"]);
+    assert.deepEqual((await run([good(1), tnw, wire])).articles.map(a => a.url).sort(), ["https://techcrunch.com/1", "https://thenextweb.com/mujin"]);
+  });
+
+  test("a section with nothing allowed throws, so the previous one is kept", async () => {
+    await assert.rejects(run([at(1, "https://khumly.com/a", "Sierra raises $1.75 billion")]), /no classified pool entries/);
+  });
+
+  test("a section with only clear rejects throws too, instead of saving an empty section", async () => {
+    await assert.rejects(run([good(1, { keep: false, meaningful: 0.2 })]), /no publishable stories/);
+  });
+
+  test("unreadable history does not stop the section", async () => {
+    const r = await run([good(1)], { published: async () => { throw new Error("KV down"); } });
+    assert.equal(r.articles.length, 1);
+  });
+
+  test("a story with a broken link or date does not crash the section", async () => {
+    const r = await run([good(1), { ...good(2), url: "not a url", key: "bad" }, { ...good(3), publishedAt: "soon" }]);
+    assert.ok(r.articles.some(a => a.url === "https://techcrunch.com/1"));
+    assert.equal(r.articles.some(a => a.url === "not a url"), false);
+  });
+});

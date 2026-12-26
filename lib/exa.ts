@@ -1,5 +1,6 @@
 import Exa from "exa-js";
-import type { Beat } from "./companies";
+import { COMPANIES, type Beat } from "./companies";
+import { SOURCE_LIST } from "./source-list";
 
 export interface ExaArticle {
   title: string;
@@ -247,15 +248,61 @@ export function buildHarvestJobs(now: Date, windowHours: number, includeVcBlogs:
   return jobs;
 }
 
+// ── Trusted searches (SOURCE_POLICY=trusted) ─────────────────────────────────
+// Most outlets arrive through their feeds (lib/rss.ts), so searches only cover
+// what has no feed, plus companies' own sites. Data Center Dynamics took every
+// result when it shared a search, so it gets its own.
+const SOLO_SEARCH_DOMAIN = "datacenterdynamics.com";
+
+/** The searches for one trusted run: 21, plus the VC query on its days. Pure. */
+export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs: boolean): HarvestExaJob[] {
+  const text = { maxCharacters: ARTICLE_TEXT_CHARS };
+  const since = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000).toISOString();
+  const listed = new Map(SOURCE_LIST.map(s => [s.domain, s]));
+  const noFeed = SOURCE_LIST.filter(
+    s => !s.feed && (s.role === "full" || s.role === "supporting") && s.domain !== SOLO_SEARCH_DOMAIN,
+  ).map(s => s.domain);
+  const companySites = [
+    ...new Set([
+      ...COMPANIES.flatMap(c => (c.domain && !listed.has(c.domain) ? [c.domain] : [])),
+      ...SOURCE_LIST.filter(s => s.role === "own-news" && !s.feed && !VC_DOMAINS.includes(s.domain)).map(s => s.domain),
+    ]),
+  ];
+  const vcFirms = VC_DOMAINS.filter(d => listed.get(d)?.role === "own-news");
+
+  const job = (hint: Beat, query: string, includeDomains?: string[], hours = windowHours, numResults = 10): HarvestExaJob => ({
+    hint,
+    query,
+    opts: { type: "neural", numResults, startPublishedDate: since(hours), text, ...(includeDomains ? { includeDomains } : {}) },
+  });
+
+  const jobs: HarvestExaJob[] = [];
+  for (const [beat, queries] of BEAT_QUERIES) {
+    jobs.push(job(beat, queries[0], noFeed), job(beat, queries[1], noFeed));
+    jobs.push(job(beat, queries[2], companySites));
+    // Open web: finds listed outlets' stories too, and shows which unlisted
+    // sites keep turning up (blockedSites in the run record).
+    jobs.push(job(beat, queries[0]));
+    jobs.push(job(beat, TC_QUERIES[beat], ["techcrunch.com"], Math.max(windowHours, HARVEST_TC_WINDOW_HOURS), HARVEST_TC_RESULTS));
+  }
+  jobs.push(job("AI Infrastructure", QUERIES_AI_INFRASTRUCTURE[2], [SOLO_SEARCH_DOMAIN]));
+  if (includeVcBlogs) jobs.push(job("AI Labs", "AI startup portfolio company funding announcement", vcFirms));
+  return jobs;
+}
+
 export interface HarvestExaResult {
   articles: ExaArticle[];
   searches: number;
   failures: number;
 }
 
-export async function fetchHarvestNews(windowHours: number, includeVcBlogs: boolean): Promise<HarvestExaResult> {
+export async function fetchHarvestNews(
+  windowHours: number,
+  includeVcBlogs: boolean,
+  buildJobs: typeof buildHarvestJobs = buildHarvestJobs,
+): Promise<HarvestExaResult> {
   const exa = new Exa(process.env.EXA_API_KEY!);
-  const jobs = buildHarvestJobs(new Date(), windowHours, includeVcBlogs);
+  const jobs = buildJobs(new Date(), windowHours, includeVcBlogs);
 
   const seen = new Set<string>();
   const articles: ExaArticle[] = [];

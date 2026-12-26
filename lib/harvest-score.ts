@@ -15,9 +15,12 @@
 import { kv } from "@vercel/kv";
 import { beatSlug, type Beat } from "./beats";
 import { normalizeUrl, type ExaArticle } from "./exa";
-import { readPool, type PoolEntry, type PoolStore } from "./harvest";
+import { groupEvents, pickSection, type RankedEntry } from "./event-groups";
+import { NEAR_MISS_MIN, readPool, utcDay, WIRE_EVIDENCE, type PoolEntry, type PoolStore } from "./harvest";
 import { pMeaningfulOf } from "./jev-classify";
 import { harvestNoiseReason } from "./filters";
+import { isRepeat, readPublishedIndex, type PublishedStory } from "./published-index";
+import { judgeSource, trustedSourcesOn } from "./source-policy";
 import {
   BEAT_ARTICLE_FLOOR,
   RUBRIC_VERSION,
@@ -34,6 +37,8 @@ export const BEAT_CAP = 12;
 const BUFFER = 3; // extra kept stories scored in case the LLM drops some as excluded
 const MAX_NEW_SCORES_PER_RUN = 30; // two scoring batches; the rest wait for the next run
 const AGE_PENALTY_PER_DAY = 0.05;
+const SOFT_CAP = 3; // policy and market events per section
+const GROUPING_LIMIT = 170; // headlines sent to the grouping call, best first
 const SCORES_TTL_SECONDS = 9 * 24 * 60 * 60;
 
 export const scoresKey = (beat: Beat) => `harvest:scores:${beatSlug(beat)}`;
@@ -141,6 +146,8 @@ export interface PoolBeatDeps {
   scorer: Scorer;
   readPoolEntries: (now: Date) => Promise<PoolEntry[]>;
   logos: (articles: DigestArticle[]) => Promise<void>;
+  group: typeof groupEvents;
+  published: (now: Date) => Promise<PublishedStory[]>;
 }
 
 const kvStore: PoolStore = {
@@ -153,7 +160,69 @@ const defaultDeps: PoolBeatDeps = {
   scorer: defaultScorer,
   readPoolEntries: async (now) => [...(await readPool(now)).values()].flat(),
   logos: fetchCompanyLogos,
+  group: groupEvents,
+  published: (now) => readPublishedIndex(now),
 };
+
+const AMOUNT_ANY_CURRENCY = /[$€£]\s?(\d+(?:\.\d+)?)\s?(b|m)/gi;
+const dealFigures = (title: string) => new Set([...title.matchAll(AMOUNT_ANY_CURRENCY)].map(m => `${m[1]}${m[2].toLowerCase()}`));
+const properNouns = (title: string) => new Set(title.match(/\b[A-Z][\w-]{2,}\b/g) ?? []);
+
+/** Another allowed source, anywhere in the pool, reports the same figure about the same name. */
+function hasSecondSource(e: PoolEntry, others: PoolEntry[]): boolean {
+  const figures = dealFigures(e.title);
+  if (figures.size === 0) return false;
+  const names = properNouns(e.title);
+  return others.some(
+    o => o.source !== e.source && [...dealFigures(o.title)].some(f => figures.has(f)) && [...properNouns(o.title)].some(n => names.has(n)),
+  );
+}
+
+/**
+ * The trusted-source version of rankPoolSlice: allowed sources only, no
+ * repeats of old editions, one story per event, policy and market capped.
+ * `fill` holds near misses for a quiet section, never clear rejects.
+ */
+async function choosePoolStories(
+  pool: PoolEntry[],
+  beat: Beat,
+  now: Date,
+  deps: PoolBeatDeps,
+): Promise<{ kept: PoolEntry[]; rest: PoolEntry[]; fill: PoolEntry[] }> {
+  const slice = rankPoolSlice(pool, beat, now);
+  let history: PublishedStory[] = [];
+  try {
+    history = await deps.published(now);
+  } catch (err) {
+    console.warn(`[harvest-score] ${beat} - published history unavailable:`, err instanceof Error ? err.message : String(err));
+  }
+  const day = utcDay(now);
+  const allowed = (entries: PoolEntry[]): RankedEntry[] =>
+    entries.flatMap(entry => {
+      const { role } = judgeSource(entry);
+      return role === "blocked" ? [] : [{ entry, role, rank: rankValue(entry, now) }];
+    });
+  const kept = allowed(slice.kept);
+  const rest = allowed(slice.rest);
+  const fresh = (r: RankedEntry) => {
+    const prior = isRepeat(r.entry, history, day);
+    if (prior) console.log(`[harvest-score] ${beat} - already ran ${prior.firstRun}: "${r.entry.title.slice(0, 80)}" (${r.entry.source})`);
+    return !prior;
+  };
+  const near = rest.filter(r => pMeaningfulOf(r.entry.jev!) >= NEAR_MISS_MIN);
+  const candidates = [...kept, ...near].filter(fresh).slice(0, GROUPING_LIMIT);
+
+  const groups = await deps.group(candidates.map(r => ({ title: r.entry.title, source: r.entry.source })));
+  const isKept = (i: number) => candidates[i].entry.keep;
+  const evidence = pool.filter(e => (e.filtered === WIRE_EVIDENCE || !e.filtered) && (e.filtered === WIRE_EVIDENCE || judgeSource(e).role !== "blocked"));
+  const corroborated = (r: RankedEntry) => hasSecondSource(r.entry, evidence);
+
+  return {
+    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + BUFFER, softCap: SOFT_CAP, corroborated }).map(r => r.entry),
+    fill: pickSection(candidates, groups.filter(g => !g.members.some(isKept)), { cap: BEAT_ARTICLE_FLOOR + BUFFER, softCap: 1, corroborated }).map(r => r.entry),
+    rest: rest.map(r => r.entry),
+  };
+}
 
 /**
  * Build one beat from the pool. Throws (so the caller keeps the previous beat
@@ -162,12 +231,15 @@ const defaultDeps: PoolBeatDeps = {
  */
 export async function buildBeatFromPool(
   beat: Beat,
-  opts: { now?: Date; deps?: Partial<PoolBeatDeps> } = {},
+  opts: { now?: Date; trusted?: boolean; deps?: Partial<PoolBeatDeps> } = {},
 ): Promise<PoolBeatResult> {
   const deps = { ...defaultDeps, ...opts.deps };
   const now = opts.now ?? new Date();
   const pool = await deps.readPoolEntries(now);
-  const { kept, rest } = rankPoolSlice(pool, beat, now);
+  const trusted = opts.trusted ?? trustedSourcesOn();
+  const { kept, rest, fill } = trusted
+    ? await choosePoolStories(pool, beat, now, deps)
+    : { ...rankPoolSlice(pool, beat, now), fill: null };
   if (kept.length + rest.length === 0) {
     throw new Error(`[harvest-score] ${beat} - no classified pool entries`);
   }
@@ -181,7 +253,7 @@ export async function buildBeatFromPool(
   let backfilled = 0;
   if (chosen.length < BEAT_ARTICLE_FLOOR) {
     const short = BEAT_ARTICLE_FLOOR - chosen.length;
-    const backfillPool = rest.slice(0, short + BUFFER);
+    const backfillPool = (fill ?? rest).slice(0, short + BUFFER);
     await fillScores(beat, backfillPool, cache, deps.scorer, run, now);
     const extra = backfillPool.map(e => usable(e, cache)).filter((a): a is DigestArticle => a !== null).slice(0, short);
     backfilled = extra.length;
@@ -191,6 +263,9 @@ export async function buildBeatFromPool(
   if (chosen.length === 0 && run.failedBatches > 0) {
     throw new Error(`[harvest-score] ${beat} - scoring failed and no cached scores to fall back on`);
   }
+
+  // Allowed sources had nothing worth running: keep the previous section rather than publish an empty one.
+  if (trusted && chosen.length === 0) throw new Error(`[harvest-score] ${beat} - no publishable stories from allowed sources`);
 
   // Keep only cache entries still in the pool, then persist.
   const poolKeys = new Set(pool.map(e => e.key));

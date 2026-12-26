@@ -12,13 +12,14 @@
 
 import { kv } from "@vercel/kv";
 import type { Beat } from "./beats";
-import { fetchHarvestNews, normalizeUrl, type ExaArticle } from "./exa";
-import { fetchAllRssArticles } from "./rss";
+import { buildTrustedJobs, fetchHarvestNews, normalizeUrl, type ExaArticle } from "./exa";
+import { fetchAllRssArticles, fetchTrustedFeeds } from "./rss";
 import { harvestNoiseReason, isExcludedContent } from "./filters";
 import { sanitizeUntrusted } from "./summarize";
-import { classifyWithJev, harvestWouldKeep, type ClassifyInput, type HarvestVerdict } from "./jev-classify";
+import { classifyWithJev, harvestWouldKeep, pMeaningfulOf, type ClassifyInput, type HarvestVerdict } from "./jev-classify";
 import { KV_CONFIGURED } from "./kv-config";
 import { sendOpsAlert } from "./alerts";
+import { isDealHeadline, judgeSource, trustedSourcesOn, type SourceVerdict } from "./source-policy";
 
 export const POOL_DAYS = 7;
 const POOL_TTL_SECONDS = 9 * 24 * 60 * 60;
@@ -28,6 +29,10 @@ const COLD_START_WINDOW_HOURS = POOL_DAYS * 24;
 const TEXT_CHARS = 800;
 const MAX_RETRIES_PER_RUN = 80;
 const CLASSIFY_BUDGET_MS = 150_000;
+const BLOCKED_SITES_LOGGED = 40;
+export const WIRE_EVIDENCE = "wire-untracked";
+/** Kept needs 0.7; below this a story can never be published, not even to fill a quiet section. */
+export const NEAR_MISS_MIN = 0.5;
 
 export const poolKey = (day: string) => `harvest:pool:${day}`;
 export const runKey = (day: string) => `harvest:run:${day}`;
@@ -72,6 +77,9 @@ export interface HarvestRunSummary {
   kept: number;
   keptByBeat: Record<string, number>;
   poolSize: number;
+  // Trusted sources only: stories refused for their source, and the sites behind them.
+  blocked?: number;
+  blockedSites?: Record<string, number>;
 }
 
 export function utcDay(d: Date): string {
@@ -135,10 +143,12 @@ export function admitNewItems(
   items: Array<{ article: ExaArticle; origin: "rss" | "exa" }>,
   existingKeys: Set<string>,
   now: Date,
-): { entries: PoolEntry[]; alreadyInPool: number; tooOld: number } {
+  judge?: (article: ExaArticle) => SourceVerdict,
+): { entries: PoolEntry[]; alreadyInPool: number; tooOld: number; blocked: Array<{ host: string; reason: string }> } {
   const cutoff = now.getTime() - POOL_DAYS * 24 * 60 * 60 * 1000;
   const seen = new Set(existingKeys);
   const entries: PoolEntry[] = [];
+  const blocked: Array<{ host: string; reason: string }> = [];
   let alreadyInPool = 0;
   let tooOld = 0;
   for (const { article, origin } of items) {
@@ -153,6 +163,19 @@ export function admitNewItems(
       continue;
     }
     seen.add(key);
+    const verdict = judge?.(article);
+    if (verdict?.role === "blocked") {
+      // A small company's own deal release is never published, but it can back
+      // up a supporting outlet's story (lib/harvest-score.ts).
+      if (verdict.reason === "wire-untracked" && isDealHeadline(article.title ?? "")) {
+        const evidence = { ...toEntry(article, origin, now), filtered: WIRE_EVIDENCE };
+        delete evidence.text;
+        entries.push(evidence);
+        continue;
+      }
+      blocked.push({ host: verdict.host, reason: verdict.reason ?? "blocked" });
+      continue;
+    }
     const entry = toEntry(article, origin, now);
     const noise = harvestNoiseReason(entry.title);
     const excluded = isExcludedContent({ title: entry.title, text: entry.text, source: entry.source, url: entry.url });
@@ -162,7 +185,7 @@ export function admitNewItems(
     }
     entries.push(entry);
   }
-  return { entries, alreadyInPool, tooOld };
+  return { entries, alreadyInPool, tooOld, blocked };
 }
 
 export function applyVerdict(entry: PoolEntry, result: { verdict: HarvestVerdict } | { error: string }): void {
@@ -186,18 +209,30 @@ export interface HarvestDeps {
   alert: typeof sendOpsAlert;
 }
 
+const TRUSTED_FETCHERS: Pick<HarvestDeps, "fetchRss" | "fetchExa"> = {
+  fetchRss: () => fetchTrustedFeeds(),
+  fetchExa: (windowHours, includeVcBlogs) => fetchHarvestNews(windowHours, includeVcBlogs, buildTrustedJobs),
+};
+
+function topSites(blocked: Array<{ host: string }>): Record<string, number> {
+  const counts = new Map<string, number>();
+  for (const { host } of blocked) counts.set(host, (counts.get(host) ?? 0) + 1);
+  return Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]).slice(0, BLOCKED_SITES_LOGGED));
+}
+
 const defaultDeps: HarvestDeps = {
   fetchRss: fetchAllRssArticles,
-  fetchExa: fetchHarvestNews,
+  fetchExa: (windowHours, includeVcBlogs) => fetchHarvestNews(windowHours, includeVcBlogs),
   classify: classifyWithJev,
   store: kvStore,
   alert: sendOpsAlert,
 };
 
 export async function runHarvest(
-  opts: { now?: Date; forceBackfill?: boolean; deps?: Partial<HarvestDeps> } = {},
+  opts: { now?: Date; forceBackfill?: boolean; trusted?: boolean; deps?: Partial<HarvestDeps> } = {},
 ): Promise<HarvestRunSummary> {
-  const deps = { ...defaultDeps, ...opts.deps };
+  const trusted = opts.trusted ?? trustedSourcesOn();
+  const deps = { ...defaultDeps, ...(trusted ? TRUSTED_FETCHERS : {}), ...opts.deps };
   if (deps.store === kvStore && !KV_CONFIGURED) throw new Error("KV is not configured; the harvest pool needs KV");
   const now = opts.now ?? new Date();
   const started = Date.now();
@@ -216,13 +251,14 @@ export async function runHarvest(
   for (const entries of pool.values()) for (const e of entries) existingKeys.add(e.key);
 
   // RSS first: a story both sources found keeps its feed copy (fuller text, real date).
-  const { entries: fresh, alreadyInPool, tooOld } = admitNewItems(
+  const { entries: fresh, alreadyInPool, tooOld, blocked } = admitNewItems(
     [
       ...rss.map(article => ({ article, origin: "rss" as const })),
       ...exa.articles.map(article => ({ article, origin: "exa" as const })),
     ],
     existingKeys,
     now,
+    trusted ? judgeSource : undefined,
   );
 
   // Retry earlier entries whose Jev call failed, oldest first, capped per run.
@@ -247,6 +283,9 @@ export async function runHarvest(
     if ("error" in r) jevFailures++;
     else jevCost += r.cost;
     applyVerdict(e, r);
+    // The feeds bring in several times more stories. Only ones that could still
+    // be published need their text, which keeps a day's key under 1 MB.
+    if (trusted && e.jev && pMeaningfulOf(e.jev) < NEAR_MISS_MIN && !e.keep) delete e.text;
   }
 
   // Write back: today's key gets the fresh entries; days holding a retried entry are rewritten.
@@ -284,6 +323,7 @@ export async function runHarvest(
     kept: all.filter(e => e.keep).length,
     keptByBeat,
     poolSize: all.length,
+    ...(trusted ? { blocked: blocked.length, blockedSites: topSites(blocked) } : {}),
   };
   await deps.store.setex(runKey(today), RUN_TTL_SECONDS, summary);
   console.log(`[harvest] ${JSON.stringify(summary)}`);

@@ -21,3 +21,6 @@ beat-run.log
 
 # Article text for eval fixtures: publishers own it, so it stays out of this public repo
 scripts/fixtures/.cache/
+
+# Preview editions hold article text: publishers own it, so it stays out of this public repo
+scripts/out/preview-*

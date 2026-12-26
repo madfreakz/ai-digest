@@ -1,3 +1,8 @@
+// The pre-2026-12-26 source tiers. With SOURCE_POLICY=trusted the list in
+// lib/source-list.ts replaces them; delete this registry once that is permanent.
+
+import { rolePriority, trustedSourcesOn } from "./source-policy";
+
 export interface SourceEntry {
   domain: string;
   tier: 0 | 1 | 2 | 3 | 4;
@@ -147,6 +152,7 @@ export function lookupSource(hostname: string): SourceEntry {
 }
 
 export function getEffectivePriority(hostname: string): number {
+  if (trustedSourcesOn()) return rolePriority(hostname);
   const source = lookupSource(hostname);
   if (source.paywalled) return source.tier + 0.5;
   return source.tier;

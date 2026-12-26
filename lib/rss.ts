@@ -1,6 +1,7 @@
 import type { Beat } from "./companies";
 import type { ExaArticle } from "./exa";
 import { normalizeUrl } from "./exa";
+import { SOURCE_LIST } from "./source-list";
 
 export interface RssFeedSpec {
   domain: string;
@@ -230,5 +231,86 @@ export async function fetchAllRssArticles(): Promise<ExaArticle[]> {
       combined.push(item);
     }
   }
+  return combined;
+}
+
+// ── Trusted feeds (SOURCE_POLICY=trusted) ────────────────────────────────────
+// Every admitted outlet with a feed, read directly instead of through search.
+// Most cover far more than AI, so a keyword gate runs before the classifier.
+
+const AI_TERMS = new RegExp(
+  "\\bA\\.I\\.|\\b(AI|AGI|LLMs?|GPUs?|TPUs?|GPT[\\w.-]*|OpenAI|ChatGPT|Anthropic|Claude|Gemini|DeepMind|DeepSeek|Mistral|Nvidia|NVIDIA|CoreWeave|Nebius|TSMC|Waymo|xAI|Grok)\\b" +
+    "|\\b([Aa]rtificial [Ii]ntelligence|[Mm]achine [Ll]earning|[Rr]obot(s|ic|ics|axi|axis)?|[Hh]umanoids?|[Aa]utonomous|[Ss]elf-[Dd]riving|[Dd]riverless|[Dd]ata ?[Cc]ent(er|re)s?|[Cc]hatbots?|[Cc]hipmakers?|AI-[a-z]+)\\b",
+);
+const FEED_CONCURRENCY = 24;
+const FEED_ITEM_LIMIT = 40;
+const FEED_MAX_BYTES = 2_000_000;
+
+export function isAiRelevant(title: string, text = ""): boolean {
+  return AI_TERMS.test(title) || AI_TERMS.test(text.slice(0, 250));
+}
+
+/** Body text up to a size limit; the item regexes ignore a cut-off last item. */
+async function readCapped(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return res.text();
+  const decoder = new TextDecoder();
+  let out = "";
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    out += decoder.decode(value, { stream: true });
+    if (bytes >= maxBytes) {
+      await reader.cancel();
+      break;
+    }
+  }
+  return out;
+}
+
+export async function fetchTrustedFeeds(
+  fetchImpl: typeof fetch = fetch,
+  opts: { timeoutMs?: number } = {},
+): Promise<ExaArticle[]> {
+  const feeds = SOURCE_LIST.filter(s => s.feed && s.role !== "blocked");
+  const cutoffMs = Date.now() - FEED_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const seen = new Set<string>();
+  const combined: ExaArticle[] = [];
+  const failed: string[] = [];
+  let next = 0;
+
+  const worker = async () => {
+    while (next < feeds.length) {
+      const spec = feeds[next++];
+      try {
+        const res = await fetchImpl(spec.feed!, {
+          headers: {
+            "User-Agent": "FrontierAIDigest/1.0 (+https://frontier-ai-digest.vercel.app)",
+            Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml",
+          },
+          signal: AbortSignal.timeout(opts.timeoutMs ?? FEED_TIMEOUT_MS),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        // The hint is only a label; the classifier routes every story.
+        const items = parseFeedXml(await readCapped(res, FEED_MAX_BYTES), "AI Labs", spec.domain, cutoffMs, 200)
+          .filter(a => spec.aiOnly || isAiRelevant(a.title, a.text))
+          .slice(0, FEED_ITEM_LIMIT);
+        for (const item of items) {
+          const norm = normalizeUrl(item.url);
+          if (seen.has(norm)) continue;
+          seen.add(norm);
+          combined.push(item);
+        }
+      } catch (err) {
+        failed.push(`${spec.domain} (${err instanceof Error ? err.message : String(err)})`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: FEED_CONCURRENCY }, worker));
+
+  console.log(`[rss] trusted feeds: ${combined.length} articles, ${feeds.length - failed.length}/${feeds.length} feeds ok`);
+  if (failed.length > 0) console.warn(`[rss] trusted feeds failed: ${failed.join(", ")}`);
   return combined;
 }
