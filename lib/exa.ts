@@ -254,7 +254,7 @@ export function buildHarvestJobs(now: Date, windowHours: number, includeVcBlogs:
 // result when it shared a search, so it gets its own.
 const SOLO_SEARCH_DOMAIN = "datacenterdynamics.com";
 
-/** The searches for one trusted run: 21, plus the VC query on its days. Pure. */
+/** The searches for one trusted run: 25, plus the VC query on its days. Pure. */
 export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs: boolean): HarvestExaJob[] {
   const text = { maxCharacters: ARTICLE_TEXT_CHARS };
   const since = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000).toISOString();
@@ -268,6 +268,7 @@ export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs:
       ...SOURCE_LIST.filter(s => s.role === "own-news" && !s.feed && !VC_DOMAINS.includes(s.domain)).map(s => s.domain),
     ]),
   ];
+  const wires = SOURCE_LIST.filter(s => s.role === "press-release").map(s => s.domain);
   const vcFirms = VC_DOMAINS.filter(d => listed.get(d)?.role === "own-news");
 
   const job = (hint: Beat, query: string, includeDomains?: string[], hours = windowHours, numResults = 10): HarvestExaJob => ({
@@ -280,6 +281,8 @@ export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs:
   for (const [beat, queries] of BEAT_QUERIES) {
     jobs.push(job(beat, queries[0], noFeed), job(beat, queries[1], noFeed));
     jobs.push(job(beat, queries[2], companySites));
+    // Tracked companies' releases, and second-source evidence for smaller deals.
+    jobs.push(job(beat, queries[0], wires));
     // Open web: finds listed outlets' stories too, and shows which unlisted
     // sites keep turning up (blockedSites in the run record).
     jobs.push(job(beat, queries[0]));

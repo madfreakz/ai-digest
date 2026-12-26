@@ -221,6 +221,22 @@ describe("buildBeatFromPool with trusted sources", () => {
     await assert.rejects(run([ran, sameDays], over), /no (classified pool entries|publishable stories)/);
   });
 
+  test("when the scorer drops one outlet's version of an event, the next outlet's is used, today and tomorrow", async () => {
+    const dcd = at(1, "https://www.datacenterdynamics.com/nebius", "Nebius signs $778m GPU deal with State of Israel");
+    const cna = at(2, "https://www.channelnewsasia.com/nebius", "Israel signs $780 million deal with Nebius for AI computing", { meaningful: 0.75 });
+    const store = memoryStore();
+    const calls: number[] = [];
+    const over = {
+      ...deps([dcd, cna], store, fakeScorer(new Set([dcd.title]), calls)),
+      group: async (items: unknown[]) => [{ members: items.map((_, i) => i), type: "deal" as const }],
+    };
+    assert.deepEqual((await run([dcd, cna], over)).articles.map(a => a.url), ["https://www.channelnewsasia.com/nebius"]);
+    assert.deepEqual(calls, [1, 1]);
+    // Next day the rejected version is remembered, so nothing needs scoring again.
+    assert.deepEqual((await run([dcd, cna], over)).articles.map(a => a.url), ["https://www.channelnewsasia.com/nebius"]);
+    assert.deepEqual(calls, [1, 1]);
+  });
+
   test("a supporting source's deal needs a second source anywhere in the pool, even a small company's own release", async () => {
     const tnw = at(2, "https://thenextweb.com/mujin", "Mujin raises $168M to expand the software that runs factory robots");
     const wire = { ...at(3, "https://www.businesswire.com/mujin", "Mujin Secures $168 Million in Series D Extension", { keep: false, filtered: "wire-untracked" }), beat: null };

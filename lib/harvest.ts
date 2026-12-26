@@ -30,6 +30,7 @@ const TEXT_CHARS = 800;
 const MAX_RETRIES_PER_RUN = 80;
 const CLASSIFY_BUDGET_MS = 150_000;
 const BLOCKED_SITES_LOGGED = 40;
+const FAILED_FEEDS_ALERT = 30; // of about 130
 export const WIRE_EVIDENCE = "wire-untracked";
 /** Kept needs 0.7; below this a story can never be published, not even to fill a quiet section. */
 export const NEAR_MISS_MIN = 0.5;
@@ -80,6 +81,7 @@ export interface HarvestRunSummary {
   // Trusted sources only: stories refused for their source, and the sites behind them.
   blocked?: number;
   blockedSites?: Record<string, number>;
+  failedFeeds?: string[]; // an outlet with a feed gets no search, so its stories are missing that day
 }
 
 export function utcDay(d: Date): string {
@@ -202,7 +204,7 @@ export function applyVerdict(entry: PoolEntry, result: { verdict: HarvestVerdict
 }
 
 export interface HarvestDeps {
-  fetchRss: () => Promise<ExaArticle[]>;
+  fetchRss: (reportFailed?: (domains: string[]) => void) => Promise<ExaArticle[]>;
   fetchExa: (windowHours: number, includeVcBlogs: boolean) => ReturnType<typeof fetchHarvestNews>;
   classify: typeof classifyWithJev;
   store: PoolStore;
@@ -210,7 +212,7 @@ export interface HarvestDeps {
 }
 
 const TRUSTED_FETCHERS: Pick<HarvestDeps, "fetchRss" | "fetchExa"> = {
-  fetchRss: () => fetchTrustedFeeds(),
+  fetchRss: reportFailed => fetchTrustedFeeds(fetch, { onFailed: reportFailed }),
   fetchExa: (windowHours, includeVcBlogs) => fetchHarvestNews(windowHours, includeVcBlogs, buildTrustedJobs),
 };
 
@@ -221,7 +223,7 @@ function topSites(blocked: Array<{ host: string }>): Record<string, number> {
 }
 
 const defaultDeps: HarvestDeps = {
-  fetchRss: fetchAllRssArticles,
+  fetchRss: () => fetchAllRssArticles(),
   fetchExa: (windowHours, includeVcBlogs) => fetchHarvestNews(windowHours, includeVcBlogs),
   classify: classifyWithJev,
   store: kvStore,
@@ -245,7 +247,11 @@ export async function runHarvest(
   const weekday = now.getUTCDay();
   const includeVc = coldStart || weekday === 2 || weekday === 4; // same Tue/Thu cadence as the legacy VC query
 
-  const [rss, exa] = await Promise.all([deps.fetchRss(), deps.fetchExa(windowHours, includeVc)]);
+  let failedFeeds: string[] = [];
+  const [rss, exa] = await Promise.all([
+    deps.fetchRss(domains => { failedFeeds = domains; }),
+    deps.fetchExa(windowHours, includeVc),
+  ]);
 
   const existingKeys = new Set<string>();
   for (const entries of pool.values()) for (const e of entries) existingKeys.add(e.key);
@@ -283,9 +289,14 @@ export async function runHarvest(
     if ("error" in r) jevFailures++;
     else jevCost += r.cost;
     applyVerdict(e, r);
-    // The feeds bring in several times more stories. Only ones that could still
-    // be published need their text, which keeps a day's key under 1 MB.
-    if (trusted && e.jev && pMeaningfulOf(e.jev) < NEAR_MISS_MIN && !e.keep) delete e.text;
+    // The feeds bring in several times more stories, and a day's key has to stay
+    // under KV's 1 MB request limit. Clear rejects are only kept so they aren't
+    // judged twice, so they don't need their text, image or beat scores.
+    if (trusted && e.jev && pMeaningfulOf(e.jev) < NEAR_MISS_MIN && !e.keep) {
+      delete e.text;
+      e.ogImage = null;
+      e.jev = { ...e.jev, shiftProbs: e.jev.shiftProbs.map(p => Math.round(p * 100) / 100), beatProbs: {} };
+    }
   }
 
   // Write back: today's key gets the fresh entries; days holding a retried entry are rewritten.
@@ -323,7 +334,7 @@ export async function runHarvest(
     kept: all.filter(e => e.keep).length,
     keptByBeat,
     poolSize: all.length,
-    ...(trusted ? { blocked: blocked.length, blockedSites: topSites(blocked) } : {}),
+    ...(trusted ? { blocked: blocked.length, blockedSites: topSites(blocked), failedFeeds } : {}),
   };
   await deps.store.setex(runKey(today), RUN_TTL_SECONDS, summary);
   console.log(`[harvest] ${JSON.stringify(summary)}`);
@@ -339,6 +350,13 @@ export async function runHarvest(
       `Day: ${today}`,
       `Searches: ${exa.searches}, RSS items: ${rss.length}`,
       "The pool only grew from RSS today, so the shadow comparison is skewed until Exa recovers.",
+    ]);
+  }
+  if (failedFeeds.length >= FAILED_FEEDS_ALERT) {
+    await deps.alert("harvest-feeds-down", `Harvest: ${failedFeeds.length} outlet feeds failed`, [
+      `Day: ${today}`,
+      `Feeds: ${failedFeeds.slice(0, 40).join(", ")}`,
+      "Those outlets have no other route into the digest, so sections may run short.",
     ]);
   }
   if (toClassify.length > 0 && jevFailures === toClassify.length) {

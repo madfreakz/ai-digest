@@ -119,9 +119,14 @@ export function judgeSource(item: { url: string; title: string; text?: string })
   if (spec.notAloneOn && new RegExp(`\\b(${spec.notAloneOn})\\b`, "i").test(item.title)) return blocked(host, "topic");
 
   if (spec.role === "own-news" && company && !isOwnNews(company, item.title, text)) return blocked(host, "not-own-news");
-  if (spec.role === "press-release" && !COMPANY_RES.some(r => r.strict.test(item.title))) return blocked(host, "wire-untracked");
+  if (spec.role === "press-release" && !namesTrackedCompany(item.title)) return blocked(host, "wire-untracked");
 
   return { role: spec.role, host };
+}
+
+/** Names a tracked company, reading ordinary-word names (Sierra, Parallel) only as the first word. */
+export function namesTrackedCompany(title: string): boolean {
+  return COMPANY_RES.some(r => r.strict.test(title));
 }
 
 const PRIORITY: Record<SourceRole, number> = { full: 1, "own-news": 1.5, supporting: 3, "press-release": 3.5, blocked: 4 };
@@ -138,6 +143,10 @@ const DEAL_RES = [
   new RegExp(`\\b(invest|bet|stake|valu|funding|financing)\\w*\\b.{0,40}(${MONEY})|(${MONEY}).{0,40}\\b(invest|stake|valuation|funding|financing|deal|round)`, "i"),
   /\bto (buy|acquire)\b|\bbuys\b(?! time)|\b(acquires?|acquired|acquiring|acquisition|merger|takeover|buyout)\b/i,
 ];
+
+export function isFundingHeadline(title: string): boolean {
+  return DEAL_RES[0].test(title);
+}
 
 /** Funding, investment and acquisition headlines: the claims a supporting source may not make alone. */
 export function isDealHeadline(title: string): boolean {

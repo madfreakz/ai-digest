@@ -388,6 +388,25 @@ describe("trusted sources in the harvest", () => {
     assert.equal(admitNewItems(items, new Set(), NOW).entries.length, 2);
   });
 
+  test("an alert goes out when many feeds fail, and the run record lists them", async () => {
+    const alerts: string[] = [];
+    const go = (failed: string[]) => runHarvest({
+      now: NOW,
+      trusted: true,
+      deps: {
+        store: memoryStore(),
+        alert: async slug => { alerts.push(slug); },
+        fetchRss: async report => { report?.(failed); return [article("https://techcrunch.com/a", "OpenAI ships a model")]; },
+        fetchExa: async () => ({ articles: [], searches: 25, failures: 0 }),
+        classify: async items => new Map(items.map(i => [i.url, { verdict: verdict({ meaningful: 0.9 }), cost: 0 }])),
+      },
+    });
+    assert.deepEqual((await go(["ft.com"])).failedFeeds, ["ft.com"]);
+    assert.deepEqual(alerts, []);
+    await go(Array.from({ length: 40 }, (_, i) => `site${i}.com`));
+    assert.deepEqual(alerts, ["harvest-feeds-down"]);
+  });
+
   test("a small company's deal release is kept only as evidence for other outlets", () => {
     const wire = (title: string) => admitNewItems([{ article: article("https://www.businesswire.com/x", title), origin: "exa" }], new Set(), NOW,
       () => ({ role: "blocked", host: "businesswire.com", reason: "wire-untracked" }));
@@ -416,6 +435,9 @@ describe("trusted sources in the harvest", () => {
     const stored = store.data.get(poolKey("2026-12-08")) as PoolEntry[];
     assert.equal(stored.length, 1000);
     assert.equal(stored.filter(e => e.text).length, 250);
-    assert.ok(JSON.stringify(stored).length < 1_000_000, String(JSON.stringify(stored).length));
+    // Measured the way the KV client sends it: JSON inside a JSON command.
+    const request = JSON.stringify(["setex", poolKey("2026-12-08"), 777600, JSON.stringify(stored)]);
+    assert.ok(Buffer.byteLength(request) < 900_000, String(Buffer.byteLength(request)));
+    assert.deepEqual(stored.find(e => !e.text)!.jev!.beatProbs, {});
   });
 });

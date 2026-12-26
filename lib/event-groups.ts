@@ -27,6 +27,7 @@ export interface RankedEntry {
 export interface PickedEvent extends RankedEntry {
   type: EventType;
   sites: number;
+  alternates: PoolEntry[]; // the event's other versions, next best first
 }
 
 const WIDE_COVERAGE = 3; // distinct sites
@@ -168,7 +169,12 @@ export function pickSection(
       soft++;
     }
     perSite.set(best.entry.source, (perSite.get(best.entry.source) ?? 0) + 1);
-    picked.push({ ...best, type: ev.type, sites: ev.sites });
+    picked.push({
+      ...best,
+      type: ev.type,
+      sites: ev.sites,
+      alternates: ev.members.filter(m => m !== best && m.entry.source !== best.entry.source).map(m => m.entry),
+    });
   }
   return picked;
 }

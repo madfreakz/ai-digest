@@ -39,7 +39,6 @@ const MAX_NEW_SCORES_PER_RUN = 30; // two scoring batches; the rest wait for the
 const AGE_PENALTY_PER_DAY = 0.05;
 const SOFT_CAP = 3; // policy, market and unclear events per section
 const GENERAL_CAP = 4; // stories the writing step files under General, a second check on the same thing
-const TRUSTED_BUFFER = 6; // extra picks, so the limits above still leave a full section
 const PER_SITE_CAP = 2; // stories from one outlet per section
 const NOT_NEWS_TITLE = /\b(20\d\d|year)( in)? review\b|^(opinion|column|editorial)\b/i;
 const GROUPING_LIMIT = 170; // headlines sent to the grouping call, best first
@@ -205,7 +204,8 @@ async function choosePoolStories(
   beat: Beat,
   now: Date,
   deps: PoolBeatDeps,
-): Promise<{ kept: PoolEntry[]; rest: PoolEntry[]; fill: PoolEntry[] }> {
+  rejected: (e: PoolEntry) => boolean,
+): Promise<{ kept: PoolEntry[]; rest: PoolEntry[]; fill: PoolEntry[]; alternates: Map<PoolEntry, PoolEntry[]> }> {
   const slice = rankPoolSlice(pool, beat, now);
   let history: PublishedStory[] = [];
   try {
@@ -222,7 +222,7 @@ async function choosePoolStories(
   const kept = allowed(slice.kept);
   const rest = allowed(slice.rest);
   const near = rest.filter(r => pMeaningfulOf(r.entry.jev!) >= NEAR_MISS_MIN);
-  const candidates = [...kept, ...near].filter(r => !NOT_NEWS_TITLE.test(r.entry.title)).slice(0, GROUPING_LIMIT);
+  const candidates = [...kept, ...near].filter(r => !NOT_NEWS_TITLE.test(r.entry.title) && !rejected(r.entry)).slice(0, GROUPING_LIMIT);
   const grouped = await deps.group(candidates.map(r => ({ title: r.entry.title, source: r.entry.source })));
 
   // Once one version of an event has run, the versions from around that day are
@@ -240,12 +240,15 @@ async function choosePoolStories(
   const evidence = pool.filter(e => (e.filtered === WIRE_EVIDENCE || !e.filtered) && (e.filtered === WIRE_EVIDENCE || judgeSource(e).role !== "blocked"));
   const logged = (p: PickedEvent) => {
     console.log(`[harvest-score] ${beat} - pick ${p.type} x${p.sites} ${p.role} ${p.entry.source}: "${p.entry.title.slice(0, 90)}"`);
+    alternates.set(p.entry, p.alternates);
     return p.entry;
   };
   const corroborated = (r: RankedEntry) => hasSecondSource(r.entry, evidence);
 
+  const alternates = new Map<PoolEntry, PoolEntry[]>();
   return {
-    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + TRUSTED_BUFFER, softCap: SOFT_CAP, perSite: PER_SITE_CAP, corroborated }).map(logged),
+    alternates,
+    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + BUFFER, softCap: SOFT_CAP, perSite: PER_SITE_CAP, corroborated }).map(logged),
     fill: pickSection(candidates, groups.filter(g => !g.members.some(isKept)), { cap: BEAT_ARTICLE_FLOOR + BUFFER, softCap: 1, perSite: PER_SITE_CAP, corroborated }).map(r => r.entry),
     rest: rest.map(r => r.entry),
   };
@@ -264,18 +267,23 @@ export async function buildBeatFromPool(
   const now = opts.now ?? new Date();
   const pool = await deps.readPoolEntries(now);
   const trusted = opts.trusted ?? trustedSourcesOn();
-  const { kept, rest, fill } = trusted
-    ? await choosePoolStories(pool, beat, now, deps)
-    : { ...rankPoolSlice(pool, beat, now), fill: null };
+  const cache: ScoreCache = (await deps.store.get<ScoreCache>(scoresKey(beat))) ?? {};
+  const scoredOut = (e: PoolEntry) => cache[e.key]?.rubricVersion === RUBRIC_VERSION && cache[e.key]?.article === null;
+  const { kept, rest, fill, alternates } = trusted
+    ? await choosePoolStories(pool, beat, now, deps, scoredOut)
+    : { ...rankPoolSlice(pool, beat, now), fill: null, alternates: null };
   if (kept.length + rest.length === 0) {
     throw new Error(`[harvest-score] ${beat} - no classified pool entries`);
   }
 
-  const cache: ScoreCache = (await deps.store.get<ScoreCache>(scoresKey(beat))) ?? {};
   const run: ScoreRun = { newScores: 0, failedBatches: 0, discovered: [], fallbackUsed: false };
 
-  await fillScores(beat, kept.slice(0, BEAT_CAP + (trusted ? TRUSTED_BUFFER : BUFFER)), cache, deps.scorer, run, now);
-  let chosen = kept.map(e => usable(e, cache)).filter((a): a is DigestArticle => a !== null);
+  await fillScores(beat, kept.slice(0, BEAT_CAP + BUFFER), cache, deps.scorer, run, now);
+  // The scorer sometimes drops one outlet's version of a real event. Try the next outlet's once.
+  const stories = kept.map(e => (alternates && scoredOut(e) ? alternates.get(e)?.find(a => !scoredOut(a)) ?? e : e));
+  const second = stories.filter((e, i) => e !== kept[i]);
+  if (second.length > 0) await fillScores(beat, second, cache, deps.scorer, run, now);
+  let chosen = stories.map(e => usable(e, cache)).filter((a): a is DigestArticle => a !== null);
   if (trusted) chosen = capGeneral(chosen);
 
   let backfilled = 0;

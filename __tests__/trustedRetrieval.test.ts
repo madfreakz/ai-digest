@@ -1,20 +1,22 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { SOURCE_LIST } from "../lib/source-list";
-import { fetchTrustedFeeds, isAiRelevant } from "../lib/rss";
+import { fetchTrustedFeeds, isOnTopic } from "../lib/rss";
 import { buildTrustedJobs } from "../lib/exa";
 
-describe("isAiRelevant", () => {
-  test("keeps AI, chips, robots and data centers", () => {
-    for (const t of ["Nvidia ships new GPUs", "Unitree deploys humanoid robots", "OpenAI's plan", "New data centre in Leeds", "A.I. rules", "Waymo opens in Tokyo", "LLMs in court"])
-      assert.equal(isAiRelevant(t), true, t);
+describe("isOnTopic", () => {
+  test("keeps AI, chips, robots, data centers and tracked companies", () => {
+    for (const t of ["Nvidia ships new GPUs", "Unitree deploys humanoid robots", "OpenAI's plan", "New data centre in Leeds", "A.I. rules", "Waymo opens in Tokyo", "LLMs in court", "Razorpay opens a gateway to agentic commerce", "Sierra passes $500M in revenue", "SK Hynix seeks suppliers as HBM demand surges"])
+      assert.equal(isOnTopic(t), true, t);
   });
-  test("drops the rest", () => {
+  test("drops the rest, even when the text mentions AI in passing", () => {
     for (const t of ["J.C. Penney falls further behind", "He said he paid for the train", "Mountain claims fair price"])
-      assert.equal(isAiRelevant(t), false, t);
+      assert.equal(isOnTopic(t), false, t);
+    assert.equal(isOnTopic("Cerberus, Rocket Lab complete space entity acquisitions", "MDA Space bought an AI-powered Earth geointelligence provider."), false);
   });
-  test("reads the opening of the text too", () => {
-    assert.equal(isAiRelevant("Pigment to be acquired", "SAP said the artificial intelligence planning firm"), true);
+  test("keeps an unknown startup's funding round when the text says it is about AI", () => {
+    assert.equal(isOnTopic("Earendil raises $25M seed", "The startup builds AI coding agents."), true);
+    assert.equal(isOnTopic("Oatly raises $25M", "The oat milk maker."), false);
   });
 });
 
@@ -33,8 +35,11 @@ describe("fetchTrustedFeeds", () => {
       if (url === slow) return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("timeout"))));
       return new Response("nope", { status: 500 });
     }) as unknown as typeof fetch;
-    const items = await fetchTrustedFeeds(fetchImpl, { timeoutMs: 50 });
+    let failed: string[] = [];
+    const items = await fetchTrustedFeeds(fetchImpl, { timeoutMs: 50, onFailed: f => { failed = f; } });
     assert.deepEqual(items.map(i => i.title).sort(), ["Claude is refusing to do math", "Introducing Voyager"]);
+    const feeds = SOURCE_LIST.filter(s => s.feed && s.role !== "blocked").length;
+    assert.equal(failed.length, feeds - 2);
   });
 });
 
@@ -43,9 +48,9 @@ describe("buildTrustedJobs", () => {
   const jobs = buildTrustedJobs(now, 72, false);
   const domains = (j: (typeof jobs)[number]) => (j.opts.includeDomains as string[] | undefined) ?? [];
 
-  test("21 searches, 22 on VC days", () => {
-    assert.equal(jobs.length, 21);
-    assert.equal(buildTrustedJobs(now, 72, true).length, 22);
+  test("25 searches, 26 on VC days", () => {
+    assert.equal(jobs.length, 25);
+    assert.equal(buildTrustedJobs(now, 72, true).length, 26);
   });
 
   test("outlets without a feed are searched; the ones with a feed are not", () => {
@@ -58,6 +63,12 @@ describe("buildTrustedJobs", () => {
     }
     assert.equal(jobs.filter(j => domains(j).join() === "datacenterdynamics.com").length, 1);
     assert.equal(jobs.filter(j => domains(j).join() === "techcrunch.com").length, 4);
+  });
+
+  test("press-release wires are searched in every section", () => {
+    const wires = jobs.filter(j => domains(j).includes("businesswire.com"));
+    assert.equal(wires.length, 4);
+    assert.deepEqual(domains(wires[0]).sort(), ["businesswire.com", "globenewswire.com", "prnewswire.com"]);
   });
 
   test("company sites get their own searches, and four open searches remain for the blocked-site log", () => {

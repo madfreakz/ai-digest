@@ -2,6 +2,7 @@ import type { Beat } from "./companies";
 import type { ExaArticle } from "./exa";
 import { normalizeUrl } from "./exa";
 import { SOURCE_LIST } from "./source-list";
+import { isFundingHeadline, namesTrackedCompany } from "./source-policy";
 
 export interface RssFeedSpec {
   domain: string;
@@ -244,15 +245,22 @@ export async function fetchAllRssArticles(): Promise<ExaArticle[]> {
 // Most cover far more than AI, so a keyword gate runs before the classifier.
 
 const AI_TERMS = new RegExp(
-  "\\bA\\.I\\.|\\b(AI|AGI|LLMs?|GPUs?|TPUs?|GPT[\\w.-]*|OpenAI|ChatGPT|Anthropic|Claude|Gemini|DeepMind|DeepSeek|Mistral|Nvidia|NVIDIA|CoreWeave|Nebius|TSMC|Waymo|xAI|Grok)\\b" +
-    "|\\b([Aa]rtificial [Ii]ntelligence|[Mm]achine [Ll]earning|[Rr]obot(s|ic|ics|axi|axis)?|[Hh]umanoids?|[Aa]utonomous|[Ss]elf-[Dd]riving|[Dd]riverless|[Dd]ata ?[Cc]ent(er|re)s?|[Cc]hatbots?|[Cc]hipmakers?|AI-[a-z]+)\\b",
+  "\\bA\\.I\\.|\\b(AI|AGI|LLMs?|GPUs?|TPUs?|GPT[\\w.-]*|OpenAI|ChatGPT|Anthropic|Claude|Gemini|DeepMind|DeepSeek|Mistral|Nvidia|NVIDIA|CoreWeave|Nebius|TSMC|Waymo|xAI|Grok|Hynix|HBM)\\b" +
+    "|\\b([Aa]rtificial [Ii]ntelligence|[Mm]achine [Ll]earning|[Rr]obot(s|ic|ics|axi|axis)?|[Hh]umanoids?|[Aa]utonomous|[Ss]elf-[Dd]riving|[Dd]riverless|[Dd]ata ?[Cc]ent(er|re)s?|[Cc]hatbots?|[Cc]hipmakers?|[Ss]emiconductors?|[Aa]gentic|[Ss]uperintelligence|AI-[a-z]+)\\b",
 );
 const FEED_CONCURRENCY = 24;
 const FEED_ITEM_LIMIT = 40;
 const FEED_MAX_BYTES = 2_000_000;
 
-export function isAiRelevant(title: string, text = ""): boolean {
-  return AI_TERMS.test(title) || AI_TERMS.test(text.slice(0, 250));
+/**
+ * Gate for feeds that cover more than AI. The headline itself has to be about
+ * AI or a tracked company; text that mentions AI in passing let through a space
+ * acquisition. Funding rounds are the exception, since an unknown startup's
+ * headline often names only the startup.
+ */
+export function isOnTopic(title: string, text = ""): boolean {
+  if (AI_TERMS.test(title) || namesTrackedCompany(title)) return true;
+  return isFundingHeadline(title) && AI_TERMS.test(text.slice(0, 250));
 }
 
 /** Body text up to a size limit; the item regexes ignore a cut-off last item. */
@@ -277,13 +285,13 @@ async function readCapped(res: Response, maxBytes: number): Promise<string> {
 
 export async function fetchTrustedFeeds(
   fetchImpl: typeof fetch = fetch,
-  opts: { timeoutMs?: number } = {},
+  opts: { timeoutMs?: number; onFailed?: (domains: string[]) => void } = {},
 ): Promise<ExaArticle[]> {
   const feeds = SOURCE_LIST.filter(s => s.feed && s.role !== "blocked");
   const cutoffMs = Date.now() - FEED_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   const seen = new Set<string>();
   const combined: ExaArticle[] = [];
-  const failed: string[] = [];
+  const failed: Array<{ domain: string; why: string }> = [];
   let next = 0;
 
   const worker = async () => {
@@ -300,7 +308,7 @@ export async function fetchTrustedFeeds(
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         // The hint is only a label; the classifier routes every story.
         const items = parseFeedXml(await readCapped(res, FEED_MAX_BYTES), "AI Labs", spec.domain, cutoffMs, 200)
-          .filter(a => spec.aiOnly || isAiRelevant(a.title, a.text))
+          .filter(a => spec.aiOnly || isOnTopic(a.title, a.text))
           .slice(0, FEED_ITEM_LIMIT);
         for (const item of items) {
           const norm = normalizeUrl(item.url);
@@ -309,13 +317,14 @@ export async function fetchTrustedFeeds(
           combined.push(item);
         }
       } catch (err) {
-        failed.push(`${spec.domain} (${err instanceof Error ? err.message : String(err)})`);
+        failed.push({ domain: spec.domain, why: err instanceof Error ? err.message : String(err) });
       }
     }
   };
   await Promise.all(Array.from({ length: FEED_CONCURRENCY }, worker));
 
   console.log(`[rss] trusted feeds: ${combined.length} articles, ${feeds.length - failed.length}/${feeds.length} feeds ok`);
-  if (failed.length > 0) console.warn(`[rss] trusted feeds failed: ${failed.join(", ")}`);
+  if (failed.length > 0) console.warn(`[rss] trusted feeds failed: ${failed.map(f => `${f.domain} (${f.why})`).join(", ")}`);
+  opts.onFailed?.(failed.map(f => f.domain));
   return combined;
 }
