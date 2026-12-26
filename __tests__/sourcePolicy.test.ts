@@ -60,6 +60,8 @@ describe("judgeSource", () => {
   test("paths, topics and paid copy", () => {
     assert.equal(judge("https://vercel.com/changelog/glm-5-4"), "blocked:path");
     assert.equal(judge("https://www.techinasia.com/news/x"), "blocked:path");
+    assert.equal(judge("https://www.trendforce.com/news/2026/12/24/news-minimax", "[News] MiniMax forms partnerships"), "blocked:path");
+    assert.equal(judge("https://www.trendforce.com/presscenter/news/20261222-1.html", "DRAM contract prices rise"), "own-news");
     assert.equal(judge("https://www.manufacturingdive.com/spons/x/1/"), "blocked:path");
     assert.equal(judge("https://economictimes.indiatimes.com/markets/x"), "blocked:path");
     assert.equal(judge("https://economictimes.indiatimes.com/tech/x"), "full");

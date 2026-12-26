@@ -238,7 +238,7 @@ export const SOURCE_LIST: SourceSpec[] = [
   { domain: "ifr.org", role: "own-news" },
   { domain: "metr.org", role: "own-news", feed: "https://metr.org/feed.xml" },
   { domain: "nature.com", role: "own-news" },
-  { domain: "trendforce.com", role: "own-news" },
+  { domain: "trendforce.com", role: "own-news", onlyPaths: ["/presscenter/"] },
 
   // Wires: only when the title names a tracked company; never lead
   { domain: "businesswire.com", role: "press-release" },

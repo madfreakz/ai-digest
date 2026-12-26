@@ -3,7 +3,7 @@ import assert from "node:assert";
 import type { ExaArticle } from "../lib/exa";
 import type { DigestArticle } from "../lib/summarize";
 import { selectArticlesForScoring } from "../lib/summarize";
-import { deduplicateAcrossBeats } from "../lib/beat-digests";
+import { deduplicateAcrossBeats, oneSectionPerEvent } from "../lib/beat-digests";
 import { requireCronAuth } from "../lib/auth";
 
 function mkExa(partial: Partial<ExaArticle>): ExaArticle {
@@ -158,5 +158,29 @@ describe("requireCronAuth", () => {
       if (prev === undefined) delete process.env.CRON_SECRET;
       else process.env.CRON_SECRET = prev;
     }
+  });
+});
+
+describe("oneSectionPerEvent", () => {
+  const story = (id: string, beat: DigestArticle["beat"], source: string, impactScore = 5) =>
+    mkDigestArticle({ url: `https://${source}/${id}`, title: id, storyId: id, beat, source, impactScore });
+  const together = (...ids: number[]) => async (items: unknown[]) => [
+    { members: ids, type: "deal" as const },
+    ...items.flatMap((_, i) => (ids.includes(i) ? [] : [{ members: [i], type: "deal" as const }])),
+  ];
+
+  test("the same event in two sections stays only where the higher-impact story is", async () => {
+    const list = [story("minimax-a", "AI Infrastructure", "cnbc.com", 7), story("minimax-b", "Vertical AI", "siliconangle.com", 5), story("sap", "Vertical AI", "cnbc.com")];
+    assert.deepEqual((await oneSectionPerEvent(list, together(0, 1))).map(a => a.storyId), ["minimax-a", "sap"]);
+  });
+
+  test("on a tie, the shorter section keeps it", async () => {
+    const list = [story("a", "AI Labs", "ft.com"), story("x", "AI Labs", "ft.com"), story("b", "Physical AI", "ft.com")];
+    assert.deepEqual((await oneSectionPerEvent(list, together(0, 2))).map(a => a.storyId), ["x", "b"]);
+  });
+
+  test("stories inside one section are left alone, and order is kept", async () => {
+    const list = [story("a", "AI Labs", "ft.com"), story("b", "AI Labs", "cnbc.com"), story("c", "Vertical AI", "ft.com")];
+    assert.equal((await oneSectionPerEvent(list, together(0, 1))).length, 3);
   });
 });

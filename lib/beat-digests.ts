@@ -12,6 +12,7 @@ import { getEffectivePriority } from "./sources";
 import { dropBrokenOgImages } from "./og-images";
 import { fetchBeatRssArticles } from "./rss";
 import { sendOpsAlert } from "./alerts";
+import { groupEvents } from "./event-groups";
 import { recordPublished } from "./published-index";
 import { judgeSource, trustedSourcesOn } from "./source-policy";
 import { buildBeatFromPool } from "./harvest-score";
@@ -526,6 +527,33 @@ function deduplicateByUrl(articles: DigestArticle[]): DigestArticle[] {
   return result;
 }
 
+/**
+ * Sections are built one at a time, so the same event can land in two of them.
+ * Keep it in one: best source, then higher impact, then the shorter section.
+ * Stories sharing a section were already told apart when it was built.
+ */
+export async function oneSectionPerEvent(articles: DigestArticle[], group: typeof groupEvents = groupEvents): Promise<DigestArticle[]> {
+  const size = (beat: Beat) => articles.filter(a => a.beat === beat).length;
+  const removed = new Set<DigestArticle>();
+  for (const { members } of await group(articles.map(a => ({ title: a.title, source: a.source })))) {
+    if (members.length < 2) continue;
+    const [keep, ...others] = members
+      .map(i => articles[i])
+      .sort(
+        (a, b) =>
+          getEffectivePriority(a.source) - getEffectivePriority(b.source) ||
+          b.impactScore - a.impactScore ||
+          size(a.beat) - size(b.beat),
+      );
+    for (const other of others) {
+      if (other.beat === keep.beat) continue;
+      removed.add(other);
+      console.log(`[event-dedup] "${other.title.slice(0, 80)}" (${other.beat}) already in ${keep.beat}`);
+    }
+  }
+  return articles.filter(a => !removed.has(a));
+}
+
 export function deduplicateAcrossBeats(articles: DigestArticle[]): DigestArticle[] {
   if (articles.length <= 1) return articles;
 
@@ -635,6 +663,7 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
     console.log(`[aggregate] url-dedup collapsed ${beforeUrl} -> ${allArticles.length} articles`);
   }
   allArticles = deduplicateAcrossBeats(allArticles);
+  if (trustedSourcesOn()) allArticles = await oneSectionPerEvent(allArticles);
   allArticles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
   // Drop og:images that can't load (relative placeholders, dead publisher
   // defaults) before anything is published or emailed.

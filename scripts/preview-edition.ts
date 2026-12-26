@@ -16,7 +16,7 @@ import { join } from "node:path";
 process.env.SOURCE_POLICY = "trusted";
 process.env.JEV_SHADOW = "off"; // its recorder writes to KV
 
-import { deduplicateAcrossBeats, getPublishedDigest, getRecentLeads } from "../lib/beat-digests";
+import { deduplicateAcrossBeats, getPublishedDigest, getRecentLeads, oneSectionPerEvent } from "../lib/beat-digests";
 import { BEAT_NAMES } from "../lib/beats";
 import { fetchStoryCoverage, normalizeUrl } from "../lib/exa";
 import { poolDays, poolKey, readPool, runHarvest, type PoolStore } from "../lib/harvest";
@@ -81,7 +81,7 @@ async function build() {
       }
     }),
   );
-  let articles = deduplicateAcrossBeats(sections.flat());
+  let articles = await oneSectionPerEvent(deduplicateAcrossBeats(sections.flat()));
   const leads = await getRecentLeads();
   const verified = await chooseVerifiedLead(
     articles,
