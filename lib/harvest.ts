@@ -305,7 +305,9 @@ export async function runHarvest(
   for (const [day, entries] of pool) {
     if (entries.some(e => retriedKeys.has(e.key))) touched.add(day);
   }
-  pool.set(today, [...(pool.get(today) ?? []), ...fresh]);
+  // On the day the list is switched on, today's key still holds stories from blocked sites.
+  const earlierToday = (pool.get(today) ?? []).filter(e => !trusted || e.filtered || judgeSource(e).role !== "blocked");
+  pool.set(today, [...earlierToday, ...fresh]);
   await Promise.all([...touched].map(day => deps.store.setex(poolKey(day), POOL_TTL_SECONDS, pool.get(day) ?? [])));
 
   const all = [...pool.values()].flat();

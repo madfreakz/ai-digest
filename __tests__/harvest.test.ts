@@ -388,6 +388,14 @@ describe("trusted sources in the harvest", () => {
     assert.equal(admitNewItems(items, new Set(), NOW).entries.length, 2);
   });
 
+  test("switching on mid-day clears blocked sites out of today's stories", async () => {
+    const old = (url: string) => ({ key: url, url, title: "Sierra raises $1.75 billion", source: "x", publishedAt: "2026-12-07T00:00:00Z", ogImage: null, origin: "exa", hint: "AI Labs", firstSeen: "2026-12-08T07:00:00Z", keep: true, beat: "AI Labs", jev: verdict({ meaningful: 0.9 }) });
+    const store = memoryStore({ [poolKey("2026-12-08")]: [old("https://khumly.com/a"), old("https://ft.com/b")] });
+    const deps = { store, alert: async () => {}, fetchRss: async () => [], fetchExa: async () => ({ articles: [article("https://cnbc.com/c", "OpenAI ships a model")], searches: 25, failures: 0 }), classify: async (items: Array<{ url: string }>) => new Map(items.map(i => [i.url, { verdict: verdict({ meaningful: 0.9 }), cost: 0 }])) };
+    await runHarvest({ now: NOW, trusted: true, deps });
+    assert.deepEqual((store.data.get(poolKey("2026-12-08")) as PoolEntry[]).map(e => e.url), ["https://ft.com/b", "https://cnbc.com/c"]);
+  });
+
   test("an alert goes out when many feeds fail, and the run record lists them", async () => {
     const alerts: string[] = [];
     const go = (failed: string[]) => runHarvest({
