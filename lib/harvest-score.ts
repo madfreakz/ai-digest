@@ -15,7 +15,7 @@
 import { kv } from "@vercel/kv";
 import { beatSlug, type Beat } from "./beats";
 import { normalizeUrl, type ExaArticle } from "./exa";
-import { groupEvents, pickSection, type RankedEntry } from "./event-groups";
+import { groupEvents, pickSection, type PickedEvent, type RankedEntry } from "./event-groups";
 import { NEAR_MISS_MIN, readPool, utcDay, WIRE_EVIDENCE, type PoolEntry, type PoolStore } from "./harvest";
 import { pMeaningfulOf } from "./jev-classify";
 import { harvestNoiseReason } from "./filters";
@@ -37,7 +37,9 @@ export const BEAT_CAP = 12;
 const BUFFER = 3; // extra kept stories scored in case the LLM drops some as excluded
 const MAX_NEW_SCORES_PER_RUN = 30; // two scoring batches; the rest wait for the next run
 const AGE_PENALTY_PER_DAY = 0.05;
-const SOFT_CAP = 3; // policy and market events per section
+const SOFT_CAP = 3; // policy, market and unclear events per section
+const PER_SITE_CAP = 2; // stories from one outlet per section
+const NOT_NEWS_TITLE = /\b(20\d\d|year)( in)? review\b|^(opinion|column|editorial)\b/i;
 const GROUPING_LIMIT = 170; // headlines sent to the grouping call, best first
 const SCORES_TTL_SECONDS = 9 * 24 * 60 * 60;
 
@@ -168,6 +170,12 @@ const AMOUNT_ANY_CURRENCY = /[$€£]\s?(\d+(?:\.\d+)?)\s?(b|m)/gi;
 const dealFigures = (title: string) => new Set([...title.matchAll(AMOUNT_ANY_CURRENCY)].map(m => `${m[1]}${m[2].toLowerCase()}`));
 const properNouns = (title: string) => new Set(title.match(/\b[A-Z][\w-]{2,}\b/g) ?? []);
 
+/** Whole UTC days from `day` to a timestamp; an unreadable date counts as the same day. */
+function daysAfter(timestamp: string, day: string): number {
+  const days = Math.floor(Date.parse(timestamp) / 86_400_000) - Math.floor(Date.parse(day) / 86_400_000);
+  return Number.isFinite(days) ? days : 0;
+}
+
 /** Another allowed source, anywhere in the pool, reports the same figure about the same name. */
 function hasSecondSource(e: PoolEntry, others: PoolEntry[]): boolean {
   const figures = dealFigures(e.title);
@@ -204,22 +212,32 @@ async function choosePoolStories(
     });
   const kept = allowed(slice.kept);
   const rest = allowed(slice.rest);
-  const fresh = (r: RankedEntry) => {
-    const prior = isRepeat(r.entry, history, day);
-    if (prior) console.log(`[harvest-score] ${beat} - already ran ${prior.firstRun}: "${r.entry.title.slice(0, 80)}" (${r.entry.source})`);
-    return !prior;
-  };
   const near = rest.filter(r => pMeaningfulOf(r.entry.jev!) >= NEAR_MISS_MIN);
-  const candidates = [...kept, ...near].filter(fresh).slice(0, GROUPING_LIMIT);
+  const candidates = [...kept, ...near].filter(r => !NOT_NEWS_TITLE.test(r.entry.title)).slice(0, GROUPING_LIMIT);
+  const grouped = await deps.group(candidates.map(r => ({ title: r.entry.title, source: r.entry.source })));
 
-  const groups = await deps.group(candidates.map(r => ({ title: r.entry.title, source: r.entry.source })));
+  // Once one version of an event has run, the versions from around that day are
+  // old news too, whoever published them. Later developments stay.
+  const priors = candidates.map(r => isRepeat(r.entry, history, day));
+  const groups = grouped.flatMap(g => {
+    const runs = g.members.flatMap(i => (priors[i] ? [priors[i]!.firstRun] : []));
+    if (runs.length === 0) return [g];
+    const firstRun = runs.sort()[0];
+    const members = g.members.filter(i => !priors[i] && daysAfter(candidates[i].entry.publishedAt, firstRun) > 1);
+    console.log(`[harvest-score] ${beat} - already ran ${firstRun}: "${candidates[g.members[0]].entry.title.slice(0, 80)}", ${members.length} of ${g.members.length} newer`);
+    return members.length > 0 ? [{ ...g, members }] : [];
+  });
   const isKept = (i: number) => candidates[i].entry.keep;
   const evidence = pool.filter(e => (e.filtered === WIRE_EVIDENCE || !e.filtered) && (e.filtered === WIRE_EVIDENCE || judgeSource(e).role !== "blocked"));
+  const logged = (p: PickedEvent) => {
+    console.log(`[harvest-score] ${beat} - pick ${p.type} x${p.sites} ${p.role} ${p.entry.source}: "${p.entry.title.slice(0, 90)}"`);
+    return p.entry;
+  };
   const corroborated = (r: RankedEntry) => hasSecondSource(r.entry, evidence);
 
   return {
-    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + BUFFER, softCap: SOFT_CAP, corroborated }).map(r => r.entry),
-    fill: pickSection(candidates, groups.filter(g => !g.members.some(isKept)), { cap: BEAT_ARTICLE_FLOOR + BUFFER, softCap: 1, corroborated }).map(r => r.entry),
+    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + BUFFER, softCap: SOFT_CAP, perSite: PER_SITE_CAP, corroborated }).map(logged),
+    fill: pickSection(candidates, groups.filter(g => !g.members.some(isKept)), { cap: BEAT_ARTICLE_FLOOR + BUFFER, softCap: 1, perSite: PER_SITE_CAP, corroborated }).map(r => r.entry),
     rest: rest.map(r => r.entry),
   };
 }

@@ -356,3 +356,8 @@ describe("parseFeedXml", () => {
     assert.equal(items[0].beatHint, "AI Infrastructure");
   });
 });
+
+test("feed titles decode curly quotes and dashes, including double-encoded ones", () => {
+  const xml = `<rss><channel><item><title>Tesla&rsquo;s Optimus &ndash; &ldquo;physical AI&rdquo; &amp;rsquo;26&hellip;</title><link>https://a.com/x</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`;
+  assert.equal(parseFeedXml(xml, "Physical AI", "a.com", 0)[0].title, "Tesla\u2019s Optimus \u2013 \u201cphysical AI\u201d \u201926\u2026");
+});

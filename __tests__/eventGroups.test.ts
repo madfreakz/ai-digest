@@ -9,7 +9,7 @@ const e = (n: number, source: string, rank: number, role: SourceRole = "full", t
   entry: { key: `k${n}`, url: `https://${source}/${n}`, title, source, publishedAt: "2026-12-25T00:00:00Z", ogImage: null, origin: "rss", hint: "AI Labs", firstSeen: "2026-12-25T00:00:00Z", keep: true, beat: "AI Labs" } as PoolEntry,
 });
 const pick = (entries: RankedEntry[], groups: number[][], types: Record<string, number[]>, over: Partial<Parameters<typeof pickSection>[2]> = {}) =>
-  pickSection(entries, parseGroups({ groups, types }, entries.length), { cap: 12, softCap: 3, corroborated: () => false, ...over });
+  pickSection(entries, parseGroups({ groups, types }, entries.length), { cap: 12, softCap: 3, perSite: 99, corroborated: () => false, ...over });
 
 describe("parseGroups", () => {
   test("every story appears exactly once, whatever the model returns", () => {
@@ -26,8 +26,25 @@ describe("parseGroups", () => {
 
 describe("pickSection", () => {
   test("one event gives one story, from the strongest source", () => {
-    const entries = [e(0, "the-decoder.com", 0.99, "supporting"), e(1, "ft.com", 0.7), e(2, "cnbc.com", 0.8), e(3, "sap.example", 0.95, "own-news")];
+    const t = "SAP to buy Pigment";
+    const entries = [e(0, "the-decoder.com", 0.99, "supporting", t), e(1, "ft.com", 0.7, "full", t), e(2, "cnbc.com", 0.8, "full", t), e(3, "sap.example", 0.95, "own-news", t)];
     assert.deepEqual(pick(entries, [[0, 1, 2, 3]], { deal: [0, 1, 2, 3] }).map(r => r.entry.source), ["cnbc.com"]);
+  });
+
+  test("if the model merges in a stray headline, the event's own headline is still the one shown", () => {
+    const entries = [
+      e(0, "semafor.com", 0.99, "full", "Anthropic to block outsiders' use of some future releases"),
+      e(1, "venturebeat.com", 0.7, "full", "Anthropic launches Claude Opus 5.6 and Sonnet 5.6"),
+      e(2, "techcrunch.com", 0.6, "full", "Anthropic releases new Sonnet and Opus models"),
+      e(3, "theverge.com", 0.5, "full", "Claude Opus 5.6 launches with 3D skills"),
+    ];
+    assert.deepEqual(pick(entries, [[0, 1, 2, 3]], { product: [0, 1, 2, 3] }).map(r => r.entry.key), ["k1"]);
+  });
+
+  test("wider coverage lifts an event over single-source filler, but not over a clearly bigger story", () => {
+    const wide = [0, 1, 2, 3].map(i => e(i, `w${i}.com`, 0.7, "full", "SAP to buy Pigment"));
+    const out = pick([...wide, e(4, "a.com", 0.75), e(5, "b.com", 0.95)], [[0, 1, 2, 3]], { deal: [0, 1, 2, 3, 4, 5] });
+    assert.deepEqual(out.map(r => r.entry.key), ["k5", "k0", "k4"]);
   });
 
   test("31 copies of one bill take one slot", () => {
@@ -49,6 +66,17 @@ describe("pickSection", () => {
     const soft = [0, 1, 2].map(i => e(i, "scmp.com", 0.9));
     const same = [3, 4, 5].map(i => e(i, "digitimes.com", 0.8));
     assert.equal(pick([...soft, ...same], [[3, 4, 5]], { policy: [0, 1, 2, 3, 4, 5] }).length, 3);
+  });
+
+  test("events with no clear company news share the policy and market limit", () => {
+    const entries = [0, 1, 2, 3, 4].map(i => e(i, `s${i}.com`, 0.9));
+    assert.equal(pick(entries, [], { other: [0, 1], policy: [2], market: [3], deal: [4] }).length, 4);
+  });
+
+  test("at most 2 stories per site, using another outlet's version of the event when there is one", () => {
+    const entries = [e(0, "technode.com", 0.99), e(1, "technode.com", 0.98), e(2, "technode.com", 0.9), e(3, "scmp.com", 0.6), e(4, "technode.com", 0.5)];
+    const out = pick(entries, [[2, 3]], { product: [0, 1, 2, 3, 4] }, { perSite: 2 });
+    assert.deepEqual(out.map(r => r.entry.key), ["k0", "k1", "k3"]);
   });
 
   test("opinion and roundups are dropped", () => {
@@ -77,9 +105,10 @@ describe("groupEvents", () => {
   test("a failed call drops nothing", async () => {
     const items = [{ title: "a", source: "x" }, { title: "b", source: "y" }];
     const groups = await groupEvents(items, async () => { throw new Error("503"); });
-    assert.deepEqual(groups, [{ members: [0], type: "other" }, { members: [1], type: "other" }]);
-    const entries = [e(0, "ft.com", 0.9), e(1, "ft.com", 0.8)];
-    assert.equal(pickSection(entries, groups, { cap: 12, softCap: 3, corroborated: () => false }).length, 2);
+    assert.deepEqual(groups, [{ members: [0], type: "ungrouped" }, { members: [1], type: "ungrouped" }]);
+    const entries = Array.from({ length: 6 }, (_, i) => e(i, `site${i}.com`, 0.9));
+    const failed = await groupEvents(entries.map(x => ({ title: x.entry.title, source: x.entry.source })), async () => { throw new Error("503"); });
+    assert.equal(pickSection(entries, failed, { cap: 12, softCap: 3, perSite: 2, corroborated: () => false }).length, 6);
   });
   test("no call for zero or one story", async () => {
     let calls = 0;

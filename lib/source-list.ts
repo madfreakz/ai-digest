@@ -162,7 +162,6 @@ export const SOURCE_LIST: SourceSpec[] = [
   { domain: "interconnects.ai", role: "supporting", feed: "https://www.interconnects.ai/feed" },
   { domain: "latent.space", role: "supporting", feed: "https://www.latent.space/feed", aiOnly: true },
   { domain: "legaltechnology.com", role: "supporting" },
-  { domain: "livemint.com", role: "supporting", blockText: "\\(ANI\\)|\\(PTI\\)|brand desk", feed: "https://www.livemint.com/rss/technology" },
   { domain: "medcitynews.com", role: "supporting" },
   { domain: "mmh.com", role: "supporting" },
   { domain: "networkworld.com", role: "supporting", feed: "https://www.networkworld.com/feed/" },

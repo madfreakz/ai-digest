@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
 import { BEAT_CAP, buildBeatFromPool, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
+import { normalizeUrl } from "../lib/exa";
 import type { PoolEntry, PoolStore } from "../lib/harvest";
 import type { HarvestVerdict } from "../lib/jev-classify";
 import type { DigestArticle } from "../lib/summarize";
@@ -163,7 +164,7 @@ describe("buildBeatFromPool (Jev-only gate)", () => {
 
 describe("buildBeatFromPool with trusted sources", () => {
   const at = (n: number, url: string, title: string, opts: Parameters<typeof entry>[1] = {}): PoolEntry => ({
-    ...entry(n, opts), key: url, url, title, source: new URL(url).hostname.replace(/^www\./, ""),
+    ...entry(n, opts), key: normalizeUrl(url), url, title, source: new URL(url).hostname.replace(/^www\./, ""),
   });
   const run = (pool: PoolEntry[], over: Record<string, unknown> = {}) =>
     buildBeatFromPool("AI Labs", {
@@ -176,7 +177,8 @@ describe("buildBeatFromPool with trusted sources", () => {
         ...over,
       },
     });
-  const good = (n: number, opts: Parameters<typeof entry>[1] = {}) => at(n, `https://techcrunch.com/${n}`, `Story ${n}`, opts);
+  const SITES = ["www.ft.com", "techcrunch.com", "www.cnbc.com", "www.axios.com"];
+  const good = (n: number, opts: Parameters<typeof entry>[1] = {}) => at(n, `https://${SITES[n % 4]}/${n}`, `Story ${n}`, opts);
 
   test("an unlisted story already in the pool is not published", async () => {
     const r = await run([good(1), at(2, "https://khumly.com/news/sierra", "Sierra raises $1.75 billion")]);
@@ -206,6 +208,19 @@ describe("buildBeatFromPool with trusted sources", () => {
     assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
   });
 
+  test("other outlets' versions of an event that already ran go too; later developments stay", async () => {
+    const on = (e: PoolEntry, day: string) => ({ ...e, publishedAt: `${day}T12:00:00Z` });
+    const ran = on(at(1, "https://siliconangle.com/openhands", "Micro1 acquires AI agent startup OpenHands"), "2026-12-05");
+    const sameDays = on(at(2, "https://www.businessinsider.com/openhands", "AI data startup Micro1 buys OpenHands"), "2026-12-06");
+    const later = on(at(3, "https://www.axios.com/openhands", "Regulators question the OpenHands purchase"), "2026-12-09");
+    const over = {
+      group: async (items: unknown[]) => [{ members: items.map((_, i) => i), type: "deal" as const }],
+      published: async () => [{ url: "https://siliconangle.com/openhands", title: "Micro1 acquires OpenHands", companyTags: ["OpenHands"], firstRun: "2026-12-05" }],
+    };
+    assert.deepEqual((await run([ran, sameDays, later], over)).articles.map(a => a.url), ["https://www.axios.com/openhands"]);
+    await assert.rejects(run([ran, sameDays], over), /no (classified pool entries|publishable stories)/);
+  });
+
   test("a supporting source's deal needs a second source anywhere in the pool, even a small company's own release", async () => {
     const tnw = at(2, "https://thenextweb.com/mujin", "Mujin raises $168M to expand the software that runs factory robots");
     const wire = { ...at(3, "https://www.businesswire.com/mujin", "Mujin Secures $168 Million in Series D Extension", { keep: false, filtered: "wire-untracked" }), beat: null };
@@ -219,6 +234,11 @@ describe("buildBeatFromPool with trusted sources", () => {
 
   test("a section with only clear rejects throws too, instead of saving an empty section", async () => {
     await assert.rejects(run([good(1, { keep: false, meaningful: 0.2 })]), /no publishable stories/);
+  });
+
+  test("year-in-review, opinion and column pieces are left out", async () => {
+    const r = await run([good(1), at(2, "https://www.ft.com/r", "2026 review: record AI listings"), at(3, "https://www.ft.com/o", "Opinion: AI remembers you"), at(4, "https://www.ft.com/c", "The year in review for robots")]);
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
   });
 
   test("unreadable history does not stop the section", async () => {

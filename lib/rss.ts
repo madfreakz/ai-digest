@@ -43,6 +43,10 @@ export const BEAT_RSS_FEEDS: Record<Beat, RssFeedSpec[]> = {
 const FEED_TIMEOUT_MS = 6000;
 const FEED_WINDOW_DAYS = 7;
 
+const NAMED_ENTITIES: Record<string, string> = {
+  rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201d", ldquo: "\u201c", ndash: "\u2013", mdash: "\u2014", hellip: "\u2026",
+};
+
 function decodeEntities(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -59,7 +63,8 @@ function decodeEntities(raw: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, "\"")
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/&(rsquo|lsquo|rdquo|ldquo|ndash|mdash|hellip);/g, (_, name: string) => NAMED_ENTITIES[name]);
 }
 
 function stripTags(raw: string): string {

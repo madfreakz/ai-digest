@@ -4,6 +4,7 @@
  * writes to it: the pool, scores and alerts all stay in memory or in a file.
  *
  *   npx tsx --env-file=.env.local scripts/preview-edition.ts harvest   7-day pull, saved to scripts/out/
+ *   npx tsx --env-file=.env.local scripts/preview-edition.ts pick      which stories it would choose, no scoring
  *   npx tsx --env-file=.env.local scripts/preview-edition.ts build     sections and lead from that pool
  *
  * Cost: about 22 Exa searches and 1,000 classifier calls for the harvest, then
@@ -45,10 +46,29 @@ async function harvest() {
   writeFileSync(POOL_FILE, JSON.stringify(Object.fromEntries(store.data)));
 }
 
+async function loadPool(now: Date) {
+  const store = memoryStore(JSON.parse(readFileSync(POOL_FILE, "utf8")));
+  return { store, pool: [...(await readPool(now, poolDays(now).length, store)).values()].flat() };
+}
+
+/** Choices only (they are logged as they are made): the scoring call is stubbed out. */
+async function pick() {
+  const now = new Date();
+  const { store, pool } = await loadPool(now);
+  await Promise.all(
+    BEAT_NAMES.map(beat =>
+      buildBeatFromPool(beat, {
+        now,
+        trusted: true,
+        deps: { store, readPoolEntries: async () => pool, logos: async () => {}, scorer: async () => ({ enriched: [], discoveredCompanies: [], fallbackUsed: false }) },
+      }).catch(() => undefined),
+    ),
+  );
+}
+
 async function build() {
   const now = new Date();
-  const store = memoryStore(JSON.parse(readFileSync(POOL_FILE, "utf8")));
-  const pool = [...(await readPool(now, poolDays(now).length, store)).values()].flat();
+  const { store, pool } = await loadPool(now);
   const started = Date.now();
   const sections = await Promise.all(
     BEAT_NAMES.map(async beat => {
@@ -85,9 +105,9 @@ async function build() {
 }
 
 mkdirSync(OUT, { recursive: true });
-const step = process.argv[2] === "harvest" ? harvest : process.argv[2] === "build" ? build : null;
+const step = { harvest, pick, build }[process.argv[2] ?? ""];
 if (!step) {
-  console.error("Usage: preview-edition.ts harvest|build");
+  console.error("Usage: preview-edition.ts harvest|pick|build");
   process.exit(1);
 }
 step().catch(err => {

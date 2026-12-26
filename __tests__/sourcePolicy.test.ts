@@ -14,9 +14,9 @@ describe("trusted source list", () => {
     assert.deepEqual(hosts.filter((h, i) => hosts.indexOf(h) !== i), []);
   });
 
-  test("the approved list is complete: 112 full, 43 supporting, 3 wires", () => {
+  test("the approved list is complete: 112 full, 42 supporting, 3 wires", () => {
     const count = (role: string) => SOURCE_LIST.filter(s => s.role === role).length;
-    assert.deepEqual([count("full"), count("supporting"), count("press-release")], [112, 43, 3]);
+    assert.deepEqual([count("full"), count("supporting"), count("press-release")], [112, 42, 3]);
   });
 
   test("every feed is an https or http address", () => {
@@ -65,7 +65,7 @@ describe("judgeSource", () => {
     assert.equal(judge("https://economictimes.indiatimes.com/tech/x"), "full");
     assert.equal(judge("https://www.scmp.com/tech/x", "Alibaba's Qwen beats rivals"), "blocked:topic");
     assert.equal(judge("https://www.scmp.com/tech/x", "Unitree deploys humanoid robots"), "full");
-    assert.equal(judge("https://www.livemint.com/x", "Banks face race", "New Delhi [India], December 26 (ANI): Banks"), "blocked:sponsored");
+    assert.equal(judge("https://www.eetimes.com/x", "MCU wins two honors", "Partner Content allows industry leaders"), "blocked:sponsored");
     assert.equal(judge("https://www.nextplatform.com/x", "HBM", "Sponsored Feature: memory"), "blocked:sponsored");
   });
 
