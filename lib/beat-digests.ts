@@ -3,7 +3,8 @@ import type { Beat } from "./companies";
 import { BEAT_NAMES } from "./beats";
 import type { DigestArticle, Digest, DigestSynthesis, DiscoveredCompanyResult } from "./summarize";
 import { generateDigest as generateBeatDigest, generateEditorialSynthesis } from "./summarize";
-import { carryStaleMarks, chooseVerifiedLead } from "./lead-check";
+import { applyCoverageLog, checkNewStories, chooseVerifiedLead, type CoverageLog } from "./lead-check";
+import { sameEvent } from "./new-stories";
 import { fetchAllNews, fetchBeatNews, fetchStoryCoverage, fetchVcBlogArticles, normalizeUrl } from "./exa";
 import type { DiscoveredCompany } from "./companies";
 import { isBlockedDiscovery, isPlausibleDomain } from "./companies";
@@ -40,6 +41,8 @@ const SYNTHESIS_TTL = 24 * 60 * 60;
 const PUBLISHED_DIGEST_KEY = "digest:published";
 const PREVIOUS_DIGEST_KEY = "digest:previous";
 const RECENT_LEADS_KEY = "digest:recent-leads";
+const COVERAGE_LOG_KEY = "digest:coverage-log";
+const COVERAGE_LOG_DAYS = 9; // outlives the 7-day harvest pool
 const ARCHIVE_INDEX_KEY = "digest:archive:index";
 const ARCHIVE_TTL = 90 * 24 * 60 * 60;
 const ARCHIVE_MAX_DAYS = 90;
@@ -525,7 +528,7 @@ export function deduplicateAcrossBeats(articles: DigestArticle[]): DigestArticle
       const sameStoryId = !!idI && idI === idJ;
       const sim = jaccardSimilarity(titleSets[i], titleSets[j]);
       const sharedTag = articles[i].companyTags.some(t => articles[j].companyTags.includes(t));
-      if (sameStoryId || sim >= 0.5 || (sim >= 0.40 && sharedTag)) {
+      if (sameStoryId || sim >= 0.5 || (sim >= 0.40 && sharedTag) || sameEvent(articles[i], articles[j])) {
         const prioI = getEffectivePriority(articles[i].source);
         const prioJ = getEffectivePriority(articles[j].source);
         const loser = prioI <= prioJ ? j : i;
@@ -576,6 +579,59 @@ export async function getBeatFreshness(): Promise<BeatFreshness[]> {
       }
     }),
   );
+}
+
+async function readCoverageLog(): Promise<CoverageLog> {
+  if (!KV_CONFIGURED) return {};
+  try {
+    return (await kv.get<CoverageLog>(COVERAGE_LOG_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveCoverageLog(log: CoverageLog): Promise<void> {
+  if (!KV_CONFIGURED) return;
+  const cutoff = Date.now() - COVERAGE_LOG_DAYS * 24 * 60 * 60 * 1000;
+  const recent = Object.fromEntries(Object.entries(log).filter(([, e]) => Date.parse(e.checkedAt) >= cutoff));
+  try {
+    await kv.setex(COVERAGE_LOG_KEY, COVERAGE_LOG_DAYS * 24 * 60 * 60, recent);
+  } catch (err) {
+    console.warn("[story-check] Failed to save coverage log:", err instanceof Error ? err.message : String(err));
+  }
+}
+
+/**
+ * Pick a verified lead, check the other NEW stories, and drop old news. Without
+ * a previous edition every story looks NEW, so only the lead is checked.
+ */
+async function verifyStories(articles: DigestArticle[], excluded?: LeadExclusion): Promise<{ lead: DigestArticle; articles: DigestArticle[] }> {
+  const [log, published] = await Promise.all([readCoverageLog(), getPublishedDigest()]);
+  // One search per story, even when it is both a lead candidate and NEW.
+  const asked = new Map<string, ReturnType<typeof fetchStoryCoverage>>();
+  const search = (a: DigestArticle) => {
+    if (!asked.has(a.url)) asked.set(a.url, fetchStoryCoverage(a));
+    return asked.get(a.url)!;
+  };
+
+  const verified = await chooseVerifiedLead(applyCoverageLog(articles, log), excluded, search);
+  const { lead } = verified;
+  const checked = published
+    ? await checkNewStories(verified.articles, published.articles, log, search)
+    : { articles: verified.articles, log };
+
+  const checkedAt = new Date().toISOString();
+  const nextLog = { ...checked.log };
+  for (const a of checked.articles) {
+    if (a.firstReportedAt) nextLog[normalizeUrl(a.url)] ??= { checkedAt, firstReportedAt: a.firstReportedAt };
+  }
+  await saveCoverageLog(nextLog);
+
+  const kept = checked.articles.filter(a => !a.firstReportedAt || a.url === lead.url);
+  console.log(
+    `[story-check] lead "${lead.title.slice(0, 80)}" (${lead.source}); ${asked.size} search(es); dropped ${checked.articles.length - kept.length} old stories`,
+  );
+  return { lead, articles: kept };
 }
 
 export async function aggregateDigestFromBeats(): Promise<Digest> {
@@ -638,13 +694,11 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
       : undefined;
 
     // Freshness-first with cross-day lead memory, then a coverage check so a
-    // repost of old news can't lead. The published edition is still yesterday's.
-    allArticles = carryStaleMarks(allArticles, (await getPublishedDigest())?.articles ?? []);
-    const verified = await chooseVerifiedLead(allArticles, excluded, fetchStoryCoverage);
+    // repost of old news can't run. The published edition is still yesterday's.
+    const verified = await verifyStories(allArticles, excluded);
     allArticles = verified.articles;
     const featured = verified.lead;
     leadUrl = featured.url;
-    console.log(`[lead-check] lead "${featured.title.slice(0, 80)}" (${featured.source}) after ${verified.searches} search(es)`);
     try {
       if (KV_CONFIGURED) {
         const cachedSynthesis = await kv.get<DigestSynthesis>(SYNTHESIS_KEY);

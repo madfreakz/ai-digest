@@ -28,6 +28,7 @@ Present backlog highlights and ask what to work on.
 - **Vercel teamId:** `team_IZNKs5SRAVbEkqzi4Z9OglTO` (NOT "markfoks-projects")
 - **Gemini rate limits (when falling back to direct Gemini):** Space beat refreshes 10s+ apart. 0 articles = wait 2 min, retry once.
 - **Two "Recursive" companies:** Recursive Superintelligence (recursive.com, Socher, AI Labs) vs Ricursive Intelligence (ricursive.ai, Goldie, AI Infrastructure). Different companies.
+- **Repost sites:** some sites republish old stories under today's date. Proven ones go in `REPOST_SITES` (`lib/filters.ts`); the rest are caught by the coverage check (`lib/lead-check.ts`, up to 19 Exa searches a day, ~$0.007 each). Its log lines start with `[lead-check]` and `[story-check]`.
 - **Don't reinvestigate Backlog items.** Reference them, don't rediscover root causes.
 
 ## Deploy Rules

@@ -17,7 +17,7 @@ import { beatSlug, type Beat } from "./beats";
 import { normalizeUrl, type ExaArticle } from "./exa";
 import { readPool, type PoolEntry, type PoolStore } from "./harvest";
 import { pMeaningfulOf } from "./jev-classify";
-import { harvestNoiseReason } from "./filters";
+import { harvestNoiseReason, isRepostSite } from "./filters";
 import {
   BEAT_ARTICLE_FLOOR,
   RUBRIC_VERSION,
@@ -46,6 +46,14 @@ export interface CachedScore {
 
 export type ScoreCache = Record<string, CachedScore>;
 
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
 export function rankValue(e: PoolEntry, now: Date): number {
   const published = Date.parse(e.publishedAt);
   const ageDays = Number.isFinite(published) ? Math.max(0, (now.getTime() - published) / 86_400_000) : 0;
@@ -54,8 +62,8 @@ export function rankValue(e: PoolEntry, now: Date): number {
 
 /** The beat's classified entries, Jev-kept first, each group ranked. Pure. */
 export function rankPoolSlice(pool: PoolEntry[], beat: Beat, now: Date): { kept: PoolEntry[]; rest: PoolEntry[] } {
-  // Re-check the noise filter at read time so filter fixes also clear entries pooled earlier.
-  const slice = pool.filter(e => e.beat === beat && e.jev && !e.filtered && !harvestNoiseReason(e.title));
+  // Re-check the noise and repost filters at read time so filter fixes also clear entries pooled earlier.
+  const slice = pool.filter(e => e.beat === beat && e.jev && !e.filtered && !harvestNoiseReason(e.title) && !isRepostSite(hostOf(e.url)));
   const byRank = (a: PoolEntry, b: PoolEntry) => rankValue(b, now) - rankValue(a, now);
   return {
     kept: slice.filter(e => e.keep).sort(byRank),
