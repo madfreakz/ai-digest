@@ -12,7 +12,7 @@ import { getEffectivePriority } from "./sources";
 import { dropBrokenOgImages } from "./og-images";
 import { fetchBeatRssArticles } from "./rss";
 import { sendOpsAlert } from "./alerts";
-import { groupEvents } from "./event-groups";
+import { groupEvents, sharedHeadlineWords } from "./event-groups";
 import { recordPublished } from "./published-index";
 import { judgeSource, trustedSourcesOn } from "./source-policy";
 import { buildBeatFromPool } from "./harvest-score";
@@ -530,9 +530,10 @@ function deduplicateByUrl(articles: DigestArticle[]): DigestArticle[] {
 /**
  * Sections are built one at a time, so the same event can land in two of them.
  * Keep it in one: best source, then higher impact, then the shorter section.
- * Stories sharing a section were already told apart when it was built.
+ * Stories sharing a section were already told apart once, so there a repeat
+ * goes only when its headline clearly matches as well.
  */
-export async function oneSectionPerEvent(articles: DigestArticle[], group: typeof groupEvents = groupEvents): Promise<DigestArticle[]> {
+export async function oneStoryPerEvent(articles: DigestArticle[], group: typeof groupEvents = groupEvents): Promise<DigestArticle[]> {
   const size = (beat: Beat) => articles.filter(a => a.beat === beat).length;
   const removed = new Set<DigestArticle>();
   for (const { members } of await group(articles.map(a => ({ title: a.title, source: a.source })))) {
@@ -546,7 +547,7 @@ export async function oneSectionPerEvent(articles: DigestArticle[], group: typeo
           size(a.beat) - size(b.beat),
       );
     for (const other of others) {
-      if (other.beat === keep.beat) continue;
+      if (other.beat === keep.beat && sharedHeadlineWords(other.title, keep.title) < SAME_HEADLINE_WORDS) continue;
       removed.add(other);
       console.log(`[event-dedup] "${other.title.slice(0, 80)}" (${other.beat}) already in ${keep.beat}`);
     }
@@ -589,6 +590,7 @@ export function deduplicateAcrossBeats(articles: DigestArticle[]): DigestArticle
 }
 
 const BEATS: Beat[] = [...BEAT_NAMES];
+const SAME_HEADLINE_WORDS = 3;
 
 export interface BeatFreshness {
   beat: Beat;
@@ -663,7 +665,7 @@ export async function aggregateDigestFromBeats(): Promise<Digest> {
     console.log(`[aggregate] url-dedup collapsed ${beforeUrl} -> ${allArticles.length} articles`);
   }
   allArticles = deduplicateAcrossBeats(allArticles);
-  if (trustedSourcesOn()) allArticles = await oneSectionPerEvent(allArticles);
+  if (trustedSourcesOn()) allArticles = await oneStoryPerEvent(allArticles);
   allArticles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
   // Drop og:images that can't load (relative placeholders, dead publisher
   // defaults) before anything is published or emailed.

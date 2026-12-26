@@ -122,6 +122,11 @@ export async function groupEvents(
 
 const headlineWords = (title: string) => new Set(title.toLowerCase().split(/[^a-z0-9.]+/).filter(w => w.length > 2));
 
+export function sharedHeadlineWords(a: string, b: string): number {
+  const other = headlineWords(b);
+  return [...headlineWords(a)].filter(w => other.has(w)).length;
+}
+
 /** How much a headline shares with the rest of its group. A stray merged in by mistake scores low. */
 function typicality(members: RankedEntry[]): Map<RankedEntry, number> {
   const sets = members.map(m => headlineWords(m.entry.title));
