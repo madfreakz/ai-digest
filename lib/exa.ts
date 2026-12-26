@@ -250,17 +250,21 @@ export function buildHarvestJobs(now: Date, windowHours: number, includeVcBlogs:
 
 // ── Trusted searches (SOURCE_POLICY=trusted) ─────────────────────────────────
 // Most outlets arrive through their feeds (lib/rss.ts), so searches only cover
-// what has no feed, plus companies' own sites. Data Center Dynamics took every
-// result when it shared a search, so it gets its own.
-const SOLO_SEARCH_DOMAIN = "datacenterdynamics.com";
+// what has no feed, plus companies' own sites. Two outlets get their own search:
+// Data Center Dynamics took every result when it shared one, and The Robot
+// Report is the main robotics outlet but its feed refuses us most days.
+const SOLO_SEARCHES: Array<{ domain: string; hint: Beat; query: string }> = [
+  { domain: "datacenterdynamics.com", hint: "AI Infrastructure", query: QUERIES_AI_INFRASTRUCTURE[2] },
+  { domain: "therobotreport.com", hint: "Physical AI", query: TC_QUERIES["Physical AI"] },
+];
 
-/** The searches for one trusted run: 25, plus the VC query on its days. Pure. */
+/** The searches for one trusted run: 26, plus the VC query on its days. Pure. */
 export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs: boolean): HarvestExaJob[] {
   const text = { maxCharacters: ARTICLE_TEXT_CHARS };
   const since = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000).toISOString();
   const listed = new Map(SOURCE_LIST.map(s => [s.domain, s]));
   const noFeed = SOURCE_LIST.filter(
-    s => !s.feed && (s.role === "full" || s.role === "supporting") && s.domain !== SOLO_SEARCH_DOMAIN,
+    s => !s.feed && (s.role === "full" || s.role === "supporting") && !SOLO_SEARCHES.some(solo => solo.domain === s.domain),
   ).map(s => s.domain);
   const companySites = [
     ...new Set([
@@ -288,7 +292,7 @@ export function buildTrustedJobs(now: Date, windowHours: number, includeVcBlogs:
     jobs.push(job(beat, queries[0]));
     jobs.push(job(beat, TC_QUERIES[beat], ["techcrunch.com"], Math.max(windowHours, HARVEST_TC_WINDOW_HOURS), HARVEST_TC_RESULTS));
   }
-  jobs.push(job("AI Infrastructure", QUERIES_AI_INFRASTRUCTURE[2], [SOLO_SEARCH_DOMAIN]));
+  for (const solo of SOLO_SEARCHES) jobs.push(job(solo.hint, solo.query, [solo.domain]));
   if (includeVcBlogs) jobs.push(job("AI Labs", "AI startup portfolio company funding announcement", vcFirms));
   return jobs;
 }
