@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
-import { BEAT_CAP, buildBeatFromPool, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
+import { BEAT_CAP, buildBeatFromPool, capGeneral, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
 import { normalizeUrl } from "../lib/exa";
 import type { PoolEntry, PoolStore } from "../lib/harvest";
 import type { HarvestVerdict } from "../lib/jev-classify";
@@ -250,5 +250,23 @@ describe("buildBeatFromPool with trusted sources", () => {
     const r = await run([good(1), { ...good(2), url: "not a url", key: "bad" }, { ...good(3), publishedAt: "soon" }]);
     assert.ok(r.articles.some(a => a.url === "https://techcrunch.com/1"));
     assert.equal(r.articles.some(a => a.url === "not a url"), false);
+  });
+});
+
+describe("capGeneral", () => {
+  const mk = (n: number, category: DigestArticle["category"]) => ({ ...digestArticle(`https://a.com/${n}`, `S${n}`), category });
+  const count = (list: DigestArticle[]) => list.filter(a => a.category === "General").length;
+
+  test("keeps the 4 strongest general stories when company news can fill the section", () => {
+    const list = [...[1, 2, 3, 4, 5, 6, 7].map(n => mk(n, "General")), ...[8, 9, 10, 11, 12].map(n => mk(n, "Funding"))];
+    const out = capGeneral(list);
+    assert.equal(count(out), 4);
+    assert.deepEqual(out.map(a => a.title), ["S1", "S2", "S3", "S4", "S8", "S9", "S10", "S11", "S12"]);
+  });
+
+  test("never cuts a section below 6", () => {
+    const out = capGeneral([...[1, 2, 3, 4, 5, 6, 7].map(n => mk(n, "General")), mk(8, "Funding")]);
+    assert.equal(out.length, 6);
+    assert.ok(out.some(a => a.title === "S8"));
   });
 });

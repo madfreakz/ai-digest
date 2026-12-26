@@ -38,6 +38,8 @@ const BUFFER = 3; // extra kept stories scored in case the LLM drops some as exc
 const MAX_NEW_SCORES_PER_RUN = 30; // two scoring batches; the rest wait for the next run
 const AGE_PENALTY_PER_DAY = 0.05;
 const SOFT_CAP = 3; // policy, market and unclear events per section
+const GENERAL_CAP = 4; // stories the writing step files under General, a second check on the same thing
+const TRUSTED_BUFFER = 6; // extra picks, so the limits above still leave a full section
 const PER_SITE_CAP = 2; // stories from one outlet per section
 const NOT_NEWS_TITLE = /\b(20\d\d|year)( in)? review\b|^(opinion|column|editorial)\b/i;
 const GROUPING_LIMIT = 170; // headlines sent to the grouping call, best first
@@ -170,6 +172,13 @@ const AMOUNT_ANY_CURRENCY = /[$€£]\s?(\d+(?:\.\d+)?)\s?(b|m)/gi;
 const dealFigures = (title: string) => new Set([...title.matchAll(AMOUNT_ANY_CURRENCY)].map(m => `${m[1]}${m[2].toLowerCase()}`));
 const properNouns = (title: string) => new Set(title.match(/\b[A-Z][\w-]{2,}\b/g) ?? []);
 
+/** Drops the weakest General stories past the limit, best-first input, without going under the floor. */
+export function capGeneral(ranked: DigestArticle[]): DigestArticle[] {
+  const surplus = ranked.filter(a => a.category === "General").slice(GENERAL_CAP);
+  const drop = new Set(surplus.slice(Math.max(0, surplus.length - Math.max(0, ranked.length - BEAT_ARTICLE_FLOOR))));
+  return ranked.filter(a => !drop.has(a));
+}
+
 /** Whole UTC days from `day` to a timestamp; an unreadable date counts as the same day. */
 function daysAfter(timestamp: string, day: string): number {
   const days = Math.floor(Date.parse(timestamp) / 86_400_000) - Math.floor(Date.parse(day) / 86_400_000);
@@ -236,7 +245,7 @@ async function choosePoolStories(
   const corroborated = (r: RankedEntry) => hasSecondSource(r.entry, evidence);
 
   return {
-    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + BUFFER, softCap: SOFT_CAP, perSite: PER_SITE_CAP, corroborated }).map(logged),
+    kept: pickSection(candidates, groups.filter(g => g.members.some(isKept)), { cap: BEAT_CAP + TRUSTED_BUFFER, softCap: SOFT_CAP, perSite: PER_SITE_CAP, corroborated }).map(logged),
     fill: pickSection(candidates, groups.filter(g => !g.members.some(isKept)), { cap: BEAT_ARTICLE_FLOOR + BUFFER, softCap: 1, perSite: PER_SITE_CAP, corroborated }).map(r => r.entry),
     rest: rest.map(r => r.entry),
   };
@@ -265,8 +274,9 @@ export async function buildBeatFromPool(
   const cache: ScoreCache = (await deps.store.get<ScoreCache>(scoresKey(beat))) ?? {};
   const run: ScoreRun = { newScores: 0, failedBatches: 0, discovered: [], fallbackUsed: false };
 
-  await fillScores(beat, kept.slice(0, BEAT_CAP + BUFFER), cache, deps.scorer, run, now);
+  await fillScores(beat, kept.slice(0, BEAT_CAP + (trusted ? TRUSTED_BUFFER : BUFFER)), cache, deps.scorer, run, now);
   let chosen = kept.map(e => usable(e, cache)).filter((a): a is DigestArticle => a !== null);
+  if (trusted) chosen = capGeneral(chosen);
 
   let backfilled = 0;
   if (chosen.length < BEAT_ARTICLE_FLOOR) {
