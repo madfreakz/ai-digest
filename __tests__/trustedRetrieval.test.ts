@@ -51,9 +51,9 @@ describe("buildTrustedJobs", () => {
   const jobs = buildTrustedJobs(now, 72, false);
   const domains = (j: (typeof jobs)[number]) => (j.opts.includeDomains as string[] | undefined) ?? [];
 
-  test("25 searches, 26 on VC days", () => {
-    assert.equal(jobs.length, 25);
-    assert.equal(buildTrustedJobs(now, 72, true).length, 26);
+  test("26 searches, 27 on VC days", () => {
+    assert.equal(jobs.length, 26);
+    assert.equal(buildTrustedJobs(now, 72, true).length, 27);
   });
 
   test("outlets without a feed are searched; the ones with a feed are not", () => {
@@ -65,6 +65,7 @@ describe("buildTrustedJobs", () => {
       assert.deepEqual(domains(j).filter(d => withFeed.has(d)), []);
     }
     assert.equal(jobs.filter(j => domains(j).join() === "datacenterdynamics.com").length, 1);
+    assert.equal(jobs.filter(j => domains(j).join() === "therobotreport.com").length, 1);
     assert.equal(jobs.filter(j => domains(j).join() === "techcrunch.com").length, 4);
   });
 
