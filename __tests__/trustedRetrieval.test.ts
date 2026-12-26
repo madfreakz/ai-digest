@@ -36,7 +36,10 @@ describe("fetchTrustedFeeds", () => {
       return new Response("nope", { status: 500 });
     }) as unknown as typeof fetch;
     let failed: string[] = [];
-    const items = await fetchTrustedFeeds(fetchImpl, { timeoutMs: 50, onFailed: f => { failed = f; } });
+    // AbortSignal.timeout doesn't keep Node running by itself, and nothing else
+    // does here, unlike a real request with an open socket.
+    const keepAlive = setInterval(() => {}, 10);
+    const items = await fetchTrustedFeeds(fetchImpl, { timeoutMs: 50, onFailed: f => { failed = f; } }).finally(() => clearInterval(keepAlive));
     assert.deepEqual(items.map(i => i.title).sort(), ["Claude is refusing to do math", "Introducing Voyager"]);
     const feeds = SOURCE_LIST.filter(s => s.feed && s.role !== "blocked").length;
     assert.equal(failed.length, feeds - 2);
