@@ -58,6 +58,7 @@ The harvest replaced a per-beat search (3-4 Exa queries per beat over 7 days, mo
 The interesting engineering here is in the failure modes, not the happy path:
 
 - **One-switch rollback.** `RETRIEVAL=harvest` turns on the pool read path; `RETRIEVAL=legacy` (or unset) restores the per-beat search in full. If the pool has nothing for a beat, that beat falls back to the per-beat search on its own and fires an ops alert.
+- **Trusted sources (`SOURCE_POLICY=trusted`, off until launch).** Every story must come from a listed outlet, a tracked company writing about itself, or a press release naming a tracked company. The harvest reads about 130 outlet feeds directly and searches only for the rest. Each section then groups headlines by event with one cheap model call and runs one story per event, at most two per outlet and three on policy or markets. Stories that first ran four or more days ago do not come back under another outlet's name. Unset the variable to roll back.
 - **Cross-vendor failover + ops alerts.** OpenRouter `:floor` routing prefers half-price Flex capacity and falls back to standard endpoints automatically. Scoring retries and fails over across vendors (`gpt-5.4-nano:floor` -> `gpt-5.6-luna:floor` -> `deepseek-v4.1-flash:floor` -> `gemini-3.5-flash-lite`, or direct Gemini `flash` -> `flash-lite` when `OPENROUTER_API_KEY` is unset). A failed harvest, a failed classifier call, or a scoring fallback triggers a rate-limited ops alert (`lib/alerts.ts`). Failed classifier calls are retried on the next harvest.
 - **Untrusted by default.** Web and RSS text is treated as a prompt-injection vector: sanitized, wrapped in unguessable fences, kept out of `systemInstruction`, and verified with `http(s)` URL guards.
 - **No silent data loss.** If a beat refresh fails outright, it preserves the existing KV cache, re-throws so Vercel logs an HTTP 500, and surfaces stale beats on `/api/health` and in the email header.
@@ -76,6 +77,7 @@ npm test                 # node --test across the pipeline
 npm run build            # production build
 npm run eval -- --live   # offline quality scorecard against live production
 npm run eval:models      # blind A/B across <$1/mo OpenRouter or Gemini models
+npx tsx --env-file=.env.local scripts/preview-edition.ts harvest   # then `build`: a trusted-source edition, no KV writes
 npm run harvest:report   # harvest pool vs published stories (needs KV env)
 npm run jev:report       # Jev classifier readout (needs KV env)
 ```
@@ -92,6 +94,7 @@ Environment (`.env.local`):
 | `OPENROUTER_SYNTHESIS_MODEL` | Slot 3 (daily thesis + weekly rollup, default `google/gemini-4-hydrogen:floor`) |
 | `GOOGLE_API_KEY` | Fallback/direct Gemini scoring when `OPENROUTER_API_KEY` is unset |
 | `GOOGLE_API_KEY_SYNTHESIS` | Fallback/direct Gemini synthesis when `OPENROUTER_API_KEY` is unset |
+| `SOURCE_POLICY` | `trusted` limits stories to `lib/source-list.ts`; anything else or unset turns it off |
 | `EXA_API_KEY` | Retrieval |
 | `RESEND_API_KEY` | Daily briefing, weekly rollup & ops alerts |
 | `LOGO_DEV_KEY` | Company logo proxy (`/api/logo/[domain]`) |
@@ -129,6 +132,10 @@ lib/harvest.ts             daily harvest, 7-day pool, run summaries
 lib/jev-classify.ts        Jev decision-model classifier and keep gate
 lib/harvest-score.ts       pool read path: rank a beat's slice, cached scoring
 lib/harvest-report.ts      harvest vs published comparison
+lib/source-list.ts         trusted outlets: role, rules and feed for each
+lib/source-policy.ts       judges one story against the list
+lib/event-groups.ts        one story per event, limits per outlet and topic
+lib/published-index.ts     what already ran, so old news stays out
 lib/exa.ts                 Exa retrieval (harvest jobs + legacy per-beat) & URL normalization
 lib/rss.ts                 20 primary-source RSS/Atom feeds & XML parser
 lib/filters.ts             deterministic noise/industry filter & So What linter

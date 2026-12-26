@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
-import { BEAT_CAP, buildBeatFromPool, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
+import { BEAT_CAP, buildBeatFromPool, capGeneral, rankPoolSlice, scoresKey, type Scorer, type ScoreCache } from "../lib/harvest-score";
+import { normalizeUrl } from "../lib/exa";
 import type { PoolEntry, PoolStore } from "../lib/harvest";
 import type { HarvestVerdict } from "../lib/jev-classify";
 import type { DigestArticle } from "../lib/summarize";
@@ -158,5 +159,130 @@ describe("buildBeatFromPool (Jev-only gate)", () => {
       buildBeatFromPool("AI Labs", { now: NOW, deps: deps([entry(1, { beat: "Physical AI" })], memoryStore(), fakeScorer()) }),
       /no classified pool entries/,
     );
+  });
+});
+
+describe("buildBeatFromPool with trusted sources", () => {
+  const at = (n: number, url: string, title: string, opts: Parameters<typeof entry>[1] = {}): PoolEntry => ({
+    ...entry(n, opts), key: normalizeUrl(url), url, title, source: new URL(url).hostname.replace(/^www\./, ""),
+  });
+  const run = (pool: PoolEntry[], over: Record<string, unknown> = {}) =>
+    buildBeatFromPool("AI Labs", {
+      now: NOW,
+      trusted: true,
+      deps: {
+        ...deps(pool, memoryStore(), fakeScorer()),
+        group: async (items: unknown[]) => items.map((_, i) => ({ members: [i], type: "product" as const })),
+        published: async () => [],
+        ...over,
+      },
+    });
+  const SITES = ["www.ft.com", "techcrunch.com", "www.cnbc.com", "www.axios.com"];
+  const good = (n: number, opts: Parameters<typeof entry>[1] = {}) => at(n, `https://${SITES[n % 4]}/${n}`, `Story ${n}`, opts);
+
+  test("an unlisted story already in the pool is not published", async () => {
+    const r = await run([good(1), at(2, "https://khumly.com/news/sierra", "Sierra raises $1.75 billion")]);
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
+  });
+
+  test("near misses fill a quiet section; clear rejects never do", async () => {
+    const r = await run([
+      ...[1, 2, 3, 4].map(n => good(n)),
+      good(5, { keep: false, meaningful: 0.6 }),
+      good(6, { keep: false, meaningful: 0.3 }),
+      good(7, { keep: false, meaningful: 0.45 }),
+    ]);
+    assert.deepEqual(r.articles.map(a => a.title).sort(), ["Story 1", "Story 2", "Story 3", "Story 4", "Story 5"]);
+    assert.equal(r.stats.backfilled, 1);
+  });
+
+  test("near misses stay out once the section has 6", async () => {
+    const r = await run([...[1, 2, 3, 4, 5, 6].map(n => good(n)), good(7, { keep: false, meaningful: 0.69 })]);
+    assert.equal(r.articles.length, 6);
+  });
+
+  test("old news is dropped", async () => {
+    const r = await run([good(1), at(2, "https://www.ft.com/x", "Sierra raises $1.75 billion at a $30 billion valuation")], {
+      published: async () => [{ url: "https://techcrunch.com/sierra", title: "Sierra doubles valuation to $30B", companyTags: ["Sierra"], firstRun: "2026-11-25" }],
+    });
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
+  });
+
+  test("other outlets' versions of an event that already ran go too; later developments stay", async () => {
+    const on = (e: PoolEntry, day: string) => ({ ...e, publishedAt: `${day}T12:00:00Z` });
+    const ran = on(at(1, "https://siliconangle.com/openhands", "Micro1 acquires AI agent startup OpenHands"), "2026-12-05");
+    const sameDays = on(at(2, "https://www.businessinsider.com/openhands", "AI data startup Micro1 buys OpenHands"), "2026-12-06");
+    const later = on(at(3, "https://www.axios.com/openhands", "Regulators question the OpenHands purchase"), "2026-12-09");
+    const over = {
+      group: async (items: unknown[]) => [{ members: items.map((_, i) => i), type: "deal" as const }],
+      published: async () => [{ url: "https://siliconangle.com/openhands", title: "Micro1 acquires OpenHands", companyTags: ["OpenHands"], firstRun: "2026-12-05" }],
+    };
+    assert.deepEqual((await run([ran, sameDays, later], over)).articles.map(a => a.url), ["https://www.axios.com/openhands"]);
+    await assert.rejects(run([ran, sameDays], over), /no (classified pool entries|publishable stories)/);
+  });
+
+  test("when the scorer drops one outlet's version of an event, the next outlet's is used, today and tomorrow", async () => {
+    const dcd = at(1, "https://www.datacenterdynamics.com/nebius", "Nebius signs $778m GPU deal with State of Israel");
+    const cna = at(2, "https://www.channelnewsasia.com/nebius", "Israel signs $780 million deal with Nebius for AI computing", { meaningful: 0.75 });
+    const store = memoryStore();
+    const calls: number[] = [];
+    const over = {
+      ...deps([dcd, cna], store, fakeScorer(new Set([dcd.title]), calls)),
+      group: async (items: unknown[]) => [{ members: items.map((_, i) => i), type: "deal" as const }],
+    };
+    assert.deepEqual((await run([dcd, cna], over)).articles.map(a => a.url), ["https://www.channelnewsasia.com/nebius"]);
+    assert.deepEqual(calls, [1, 1]);
+    // Next day the rejected version is remembered, so nothing needs scoring again.
+    assert.deepEqual((await run([dcd, cna], over)).articles.map(a => a.url), ["https://www.channelnewsasia.com/nebius"]);
+    assert.deepEqual(calls, [1, 1]);
+  });
+
+  test("a supporting source's deal needs a second source anywhere in the pool, even a small company's own release", async () => {
+    const tnw = at(2, "https://thenextweb.com/mujin", "Mujin raises $168M to expand the software that runs factory robots");
+    const wire = { ...at(3, "https://www.businesswire.com/mujin", "Mujin Secures $168 Million in Series D Extension", { keep: false, filtered: "wire-untracked" }), beat: null };
+    assert.deepEqual((await run([good(1), tnw])).articles.map(a => a.url), ["https://techcrunch.com/1"]);
+    assert.deepEqual((await run([good(1), tnw, wire])).articles.map(a => a.url).sort(), ["https://techcrunch.com/1", "https://thenextweb.com/mujin"]);
+  });
+
+  test("a section with nothing allowed throws, so the previous one is kept", async () => {
+    await assert.rejects(run([at(1, "https://khumly.com/a", "Sierra raises $1.75 billion")]), /no classified pool entries/);
+  });
+
+  test("a section with only clear rejects throws too, instead of saving an empty section", async () => {
+    await assert.rejects(run([good(1, { keep: false, meaningful: 0.2 })]), /no publishable stories/);
+  });
+
+  test("year-in-review, opinion and column pieces are left out", async () => {
+    const r = await run([good(1), at(2, "https://www.ft.com/r", "2026 review: record AI listings"), at(3, "https://www.ft.com/o", "Opinion: AI remembers you"), at(4, "https://www.ft.com/c", "The year in review for robots")]);
+    assert.deepEqual(r.articles.map(a => a.url), ["https://techcrunch.com/1"]);
+  });
+
+  test("unreadable history does not stop the section", async () => {
+    const r = await run([good(1)], { published: async () => { throw new Error("KV down"); } });
+    assert.equal(r.articles.length, 1);
+  });
+
+  test("a story with a broken link or date does not crash the section", async () => {
+    const r = await run([good(1), { ...good(2), url: "not a url", key: "bad" }, { ...good(3), publishedAt: "soon" }]);
+    assert.ok(r.articles.some(a => a.url === "https://techcrunch.com/1"));
+    assert.equal(r.articles.some(a => a.url === "not a url"), false);
+  });
+});
+
+describe("capGeneral", () => {
+  const mk = (n: number, category: DigestArticle["category"]) => ({ ...digestArticle(`https://a.com/${n}`, `S${n}`), category });
+  const count = (list: DigestArticle[]) => list.filter(a => a.category === "General").length;
+
+  test("keeps the 4 strongest general stories when company news can fill the section", () => {
+    const list = [...[1, 2, 3, 4, 5, 6, 7].map(n => mk(n, "General")), ...[8, 9, 10, 11, 12].map(n => mk(n, "Funding"))];
+    const out = capGeneral(list);
+    assert.equal(count(out), 4);
+    assert.deepEqual(out.map(a => a.title), ["S1", "S2", "S3", "S4", "S8", "S9", "S10", "S11", "S12"]);
+  });
+
+  test("never cuts a section below 6", () => {
+    const out = capGeneral([...[1, 2, 3, 4, 5, 6, 7].map(n => mk(n, "General")), mk(8, "Funding")]);
+    assert.equal(out.length, 6);
+    assert.ok(out.some(a => a.title === "S8"));
   });
 });

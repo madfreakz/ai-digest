@@ -177,3 +177,37 @@ test("the verified lead is the hero even when the synthesis call failed", () => 
   const verified = mk({ storyId: "tc", title: "tc", impactScore: 6, publishedAt: new Date(now - 9000).toISOString() });
   assert.equal(getSynthesisHero({ articles: [repost, verified], generatedAt: "", leadUrl: verified.url })?.title, "tc");
 });
+
+describe("the lead with trusted sources on", () => {
+  const withPolicy = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    const before = process.env.SOURCE_POLICY;
+    process.env.SOURCE_POLICY = "trusted";
+    try {
+      return await fn();
+    } finally {
+      if (before === undefined) delete process.env.SOURCE_POLICY;
+      else process.env.SOURCE_POLICY = before;
+    }
+  };
+  const supporting = mk({ storyId: "sup", source: "the-decoder.com", url: "https://the-decoder.com/a", impactScore: 10, title: "OpenAI ships a thing" });
+  const wire = mk({ storyId: "wire", source: "businesswire.com", url: "https://www.businesswire.com/a", impactScore: 10, title: "CodeRabbit Acquires Cardinal" });
+  const full = mk({ storyId: "full", source: "ft.com", url: "https://www.ft.com/a", impactScore: 6, title: "SAP to buy Pigment" });
+
+  test("supporting sources and press releases never lead, even when corroborated", async () => {
+    const corroborating = async () => [item(hoursAgo(3), "https://www.reuters.com/x", "OpenAI ships a thing")];
+    const r = await withPolicy(() => chooseVerifiedLead([supporting, wire, full], undefined, corroborating, NOW));
+    assert.equal(r.lead.storyId, "full");
+    assert.equal(r.articles.length, 3);
+  });
+
+  test("a full source outside the 48-hour window still beats a supporting one", async () => {
+    const older = { ...full, publishedAt: hoursAgo(72) };
+    const r = await withPolicy(() => chooseVerifiedLead([supporting, older], undefined, async () => [], NOW));
+    assert.equal(r.lead.storyId, "full");
+  });
+
+  test("with nothing better, the edition still has a lead", async () => {
+    const r = await withPolicy(() => chooseVerifiedLead([supporting], undefined, async () => [], NOW));
+    assert.equal(r.lead.storyId, "sup");
+  });
+});

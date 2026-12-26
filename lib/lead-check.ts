@@ -6,6 +6,7 @@
 
 import { COMPANIES } from "./companies";
 import { normalizeUrl } from "./exa";
+import { trustedSourcesOn } from "./source-policy";
 import { getEffectivePriority } from "./sources";
 import { dollarAmounts, fallbackLead, leadCandidates, type DigestArticle, type LeadExclusion } from "./summarize";
 
@@ -131,7 +132,9 @@ export async function chooseVerifiedLead(
   now = Date.now(),
 ): Promise<{ lead: DigestArticle; articles: DigestArticle[]; searches: number }> {
   const value = (a: DigestArticle) => a.impactScore - (isTrustedLeadSource(a) ? 0 : UNTRUSTED_PENALTY);
-  const candidates = leadCandidates(articles, excluded, now).sort(
+  // With trusted sources on, supporting outlets and press releases never lead.
+  const mayLead = (a: DigestArticle) => !trustedSourcesOn() || isTrustedLeadSource(a);
+  const candidates = leadCandidates(articles, excluded, now).filter(mayLead).sort(
     (a, b) => value(b) - value(a) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt),
   );
 
@@ -167,5 +170,6 @@ export async function chooseVerifiedLead(
     const firstReportedAt = staleSince.get(a);
     return firstReportedAt ? { ...a, firstReportedAt } : a;
   });
-  return { lead: lead ?? unverified ?? fallbackLead(marked, excluded), articles: marked, searches };
+  const eligible = marked.filter(mayLead);
+  return { lead: lead ?? unverified ?? fallbackLead(eligible.length > 0 ? eligible : marked, excluded), articles: marked, searches };
 }

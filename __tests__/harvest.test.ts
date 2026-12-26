@@ -372,3 +372,80 @@ describe("harvestNoiseReason: profile pages and broken titles (2026-12-24 readou
   for (const t of drop) test(`drops: ${t.slice(0, 50)}`, () => assert.notEqual(harvestNoiseReason(t), null));
   for (const t of keep) test(`keeps: ${t.slice(0, 50)}`, () => assert.equal(harvestNoiseReason(t), null));
 });
+
+describe("trusted sources in the harvest", () => {
+  const judge = (a: { url: string }) =>
+    a.url.includes("khumly") ? { role: "blocked" as const, host: "khumly.com", reason: "unlisted" as const } : { role: "full" as const, host: "ft.com" };
+
+  test("a blocked story is counted and never pooled", () => {
+    const items = [
+      { article: article("https://khumly.com/news/sierra", "Sierra raises $1.75 billion for customer service AI agents"), origin: "exa" as const },
+      { article: article("https://ft.com/a", "SAP to buy Pigment in a planning software deal"), origin: "rss" as const },
+    ];
+    const withJudge = admitNewItems(items, new Set(), NOW, judge);
+    assert.deepEqual(withJudge.entries.map(e => e.url), ["https://ft.com/a"]);
+    assert.deepEqual(withJudge.blocked, [{ host: "khumly.com", reason: "unlisted" }]);
+    assert.equal(admitNewItems(items, new Set(), NOW).entries.length, 2);
+  });
+
+  test("switching on mid-day clears blocked sites out of today's stories", async () => {
+    const old = (url: string) => ({ key: url, url, title: "Sierra raises $1.75 billion", source: "x", publishedAt: "2026-12-07T00:00:00Z", ogImage: null, origin: "exa", hint: "AI Labs", firstSeen: "2026-12-08T07:00:00Z", keep: true, beat: "AI Labs", jev: verdict({ meaningful: 0.9 }) });
+    const store = memoryStore({ [poolKey("2026-12-08")]: [old("https://khumly.com/a"), old("https://ft.com/b")] });
+    const deps = { store, alert: async () => {}, fetchRss: async () => [], fetchExa: async () => ({ articles: [article("https://cnbc.com/c", "OpenAI ships a model")], searches: 25, failures: 0 }), classify: async (items: Array<{ url: string }>) => new Map(items.map(i => [i.url, { verdict: verdict({ meaningful: 0.9 }), cost: 0 }])) };
+    await runHarvest({ now: NOW, trusted: true, deps });
+    assert.deepEqual((store.data.get(poolKey("2026-12-08")) as PoolEntry[]).map(e => e.url), ["https://ft.com/b", "https://cnbc.com/c"]);
+  });
+
+  test("an alert goes out when many feeds fail, and the run record lists them", async () => {
+    const alerts: string[] = [];
+    const go = (failed: string[]) => runHarvest({
+      now: NOW,
+      trusted: true,
+      deps: {
+        store: memoryStore(),
+        alert: async slug => { alerts.push(slug); },
+        fetchRss: async report => { report?.(failed); return [article("https://techcrunch.com/a", "OpenAI ships a model")]; },
+        fetchExa: async () => ({ articles: [], searches: 25, failures: 0 }),
+        classify: async items => new Map(items.map(i => [i.url, { verdict: verdict({ meaningful: 0.9 }), cost: 0 }])),
+      },
+    });
+    assert.deepEqual((await go(["ft.com"])).failedFeeds, ["ft.com"]);
+    assert.deepEqual(alerts, []);
+    await go(Array.from({ length: 40 }, (_, i) => `site${i}.com`));
+    assert.deepEqual(alerts, ["harvest-feeds-down"]);
+  });
+
+  test("a small company's deal release is kept only as evidence for other outlets", () => {
+    const wire = (title: string) => admitNewItems([{ article: article("https://www.businesswire.com/x", title), origin: "exa" }], new Set(), NOW,
+      () => ({ role: "blocked", host: "businesswire.com", reason: "wire-untracked" }));
+    const deal = wire("Mujin Secures $168 Million in Series D Extension");
+    assert.equal(deal.entries[0].filtered, "wire-untracked");
+    assert.equal(deal.entries[0].text, undefined);
+    assert.equal(wire("Mujin Names New Marketing Chief").entries.length, 0);
+  });
+
+  test("the run record names blocked sites, and a 7-day backfill fits in one 1 MB request", async () => {
+    const store = memoryStore();
+    const many = Array.from({ length: 1000 }, (_, i) => article(`https://techcrunch.com/2026/12/07/story-${i}`, `OpenAI ships model number ${i} with a fairly long headline for size`));
+    const summary = await runHarvest({
+      now: NOW,
+      trusted: true,
+      deps: {
+        store,
+        alert: async () => {},
+        fetchRss: async () => many,
+        fetchExa: async () => ({ articles: [article("https://khumly.com/a", "Sierra raises $1.75 billion"), article("https://khumly.com/b", "CoreWeave lines up $9.5 billion")], searches: 21, failures: 0 }),
+        classify: async (items) => new Map(items.map((it, i) => [it.url, { verdict: verdict({ meaningful: i % 4 === 0 ? 0.9 : 0.1 }), cost: 0 }])),
+      },
+    });
+    assert.equal(summary.blocked, 2);
+    assert.deepEqual(summary.blockedSites, { "khumly.com": 2 });
+    const stored = store.data.get(poolKey("2026-12-08")) as PoolEntry[];
+    assert.equal(stored.length, 1000);
+    assert.equal(stored.filter(e => e.text).length, 250);
+    // Measured the way the KV client sends it: JSON inside a JSON command.
+    const request = JSON.stringify(["setex", poolKey("2026-12-08"), 777600, JSON.stringify(stored)]);
+    assert.ok(Buffer.byteLength(request) < 900_000, String(Buffer.byteLength(request)));
+    assert.deepEqual(stored.find(e => !e.text)!.jev!.beatProbs, {});
+  });
+});

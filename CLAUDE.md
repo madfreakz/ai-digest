@@ -21,6 +21,13 @@ Present backlog highlights and ask what to work on.
 - **Compatibility rules:** Omit `temperature` on `openai/gpt-5*` models (HTTP 404 under `require_parameters: true`); keep `reasoning: { effort: "low" }` + `16384` scoring `maxTokens` + `120_000ms` timeout; avoid `qwen/qwen3.8-flash` and `qwen/qwen3.7-plus` (empty JSON completions in structured mode).
 - **Blind model benchmark:** `npm run eval:models` (`scripts/model-ab.ts`, `--all-beats`) tests candidates on real RSS articles with `$0` Exa spend.
 
+## Trusted Sources (`SOURCE_POLICY=trusted`)
+
+- **List and rules:** `lib/source-list.ts` (roles: full, supporting, own-news, press-release, blocked) and `lib/source-policy.ts`. Unlisted means blocked. Roles replace the tiers in `lib/sources.ts` when the switch is on. Off by default; unset to roll back.
+- **Reasons stay private:** why a site was admitted or rejected lives in the vault (`Trusted-Sources-List-2026-12-26.csv`), never here. This repo is public.
+- **Preview before changing the list:** `scripts/preview-edition.ts harvest`, then `pick` (choices only) or `build` (full edition). It does not write to KV.
+- **Adding a source:** check a real article first (named writer, original reporting, dates that match the event). The daily run record lists blocked sites by count (`harvest:run:<day>`, `blockedSites`).
+
 ## Known Pitfalls
 
 - **Beat route:** `/api/beat?beat=X` (NOT `/api/cron/refresh-beat`); crons run `10:00-13:00 UTC` (off-peak DeepSeek + US overnight Flex trough) before `14:00 UTC` send-digest.
@@ -33,5 +40,5 @@ Present backlog highlights and ask what to work on.
 ## Deploy Rules
 
 - Deploy via `git push` (not `vercel --prod`). Stage specific files (not `git add -A`).
-- Only refresh beats if changes touch `lib/summarize.ts`, `lib/llm.ts`, `lib/exa.ts`, `lib/rss.ts`, `lib/filters.ts`, `lib/companies.ts`, `lib/beat-digests.ts`, or the beat API route. Ask which beat(s). Default to one.
+- Only refresh beats if changes touch `lib/summarize.ts`, `lib/llm.ts`, `lib/exa.ts`, `lib/rss.ts`, `lib/filters.ts`, `lib/companies.ts`, `lib/source-list.ts`, `lib/source-policy.ts`, `lib/event-groups.ts`, `lib/beat-digests.ts`, or the beat API route. Ask which beat(s). Default to one.
 - Minimize paid Exa/LLM API calls (`npm run eval:models` uses RSS only for `$0` Exa spend).
