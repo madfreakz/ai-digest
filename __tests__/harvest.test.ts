@@ -1,6 +1,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert";
-import { harvestNoiseReason } from "../lib/filters";
+import { harvestNoiseReason, isExcludedContent } from "../lib/filters";
+import { rankPoolSlice } from "../lib/harvest-score";
 import {
   HARVEST_BEAT_CRITERIA,
   classifyWithJev,
@@ -371,4 +372,26 @@ describe("harvestNoiseReason: profile pages and broken titles (2026-12-24 readou
   ];
   for (const t of drop) test(`drops: ${t.slice(0, 50)}`, () => assert.notEqual(harvestNoiseReason(t), null));
   for (const t of keep) test(`keeps: ${t.slice(0, 50)}`, () => assert.equal(harvestNoiseReason(t), null));
+});
+
+describe("2026-12-25 readout: weekly funding lists and repost sites", () => {
+  for (const t of ["AI Agent Funding This Week: Cognition $3B, Baseten, Viktor & More", "AI news this week: OpenAI, Anthropic and Mistral"])
+    test(`drops: ${t.slice(0, 40)}`, () => assert.notEqual(harvestNoiseReason(t), null));
+  for (const t of ["Anthropic to open Tokyo office this week", "OpenAI this week cut GPT-6.3 Astra prices"])
+    test(`keeps: ${t.slice(0, 40)}`, () => assert.equal(harvestNoiseReason(t), null));
+
+  test("repost sites never enter the pool, even for a tracked company", () => {
+    for (const url of ["https://agihunt.info/en/p/1", "https://www.newmarketperspective.com/x/"]) {
+      assert.equal(isExcludedContent({ title: "Anthropic raises $30B", url }).reason, "repost site");
+    }
+    assert.equal(isExcludedContent({ title: "Anthropic raises $30B", url: "https://notagihunt.info/x" }).excluded, false);
+  });
+  test("repost entries pooled before the block are skipped at read time", () => {
+    const entry = (url: string) => ({
+      key: url, url, title: "Anthropic raises $30B", source: "x", publishedAt: "2026-12-25T00:00:00Z", ogImage: null, origin: "exa", hint: "AI Labs",
+      firstSeen: "2026-12-25T00:00:00Z", beat: "AI Labs", keep: true, jev: { shiftProbs: [0, 0, 0.5, 0.5], leverage: 1, valueTo: "x", beat: "AI Labs", beatProbs: {} },
+    }) as unknown as PoolEntry;
+    const { kept } = rankPoolSlice([entry("https://agihunt.info/a"), entry("https://techcrunch.com/a")], "AI Labs", new Date("2026-12-25T10:00:00Z"));
+    assert.deepEqual(kept.map(e => e.url), ["https://techcrunch.com/a"]);
+  });
 });

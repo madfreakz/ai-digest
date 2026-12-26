@@ -60,6 +60,15 @@ const MULTI_HIT_TERMS: Array<{ category: string; re: RegExp }> = [
   { category: "adtech", re: /\b(adtech|programmatic advertising|ad spend)\b/i },
 ];
 
+// Sites that republish old stories under today's date. Each supplied two or
+// more stories that ran as fresh news between 2026-12-23 and 12-25.
+const REPOST_SITES = ["agihunt.info", "newmarketperspective.com"];
+
+export function isRepostSite(host: string): boolean {
+  const h = host.toLowerCase();
+  return REPOST_SITES.some(site => h === site || h.endsWith(`.${site}`));
+}
+
 export function isExcludedContent(article: FilterableArticle): { excluded: boolean; reason?: string } {
   const title = (article.title ?? "").trim();
   const source = (article.source ?? "").trim();
@@ -72,6 +81,9 @@ export function isExcludedContent(article: FilterableArticle): { excluded: boole
     }
   }
 
+  if (isRepostSite(hostname)) {
+    return { excluded: true, reason: "repost site" };
+  }
   if (/^ir\./i.test(hostname) || /^ir\./i.test(source)) {
     return { excluded: true, reason: "investor-relations subdomain" };
   }
@@ -136,6 +148,8 @@ const HARVEST_NOISE_TITLE: Array<{ reason: string; re: RegExp }> = [
   // 2026-12-24 readout: standing pages with a fresh crawl date.
   // "The AI Insider Funding Pulse": a recurring deal list.
   { reason: "roundup", re: /\b(?:funding|deals?|news|market)\s+pulse\b/i },
+  // "AI Agent Funding This Week: Cognition $3B, Baseten...": a weekly list.
+  { reason: "roundup", re: /\bthis week\s*:|\b(?:funding|deals?|news)\s+this week\b/i },
   // "1X Technologies · Companies · Physical AI Atlas": a directory entry.
   { reason: "company profile", re: /\s[·|\/]\s+companies(?:\s+[·|\/]|\s*$)/i },
   // "Agility Robotics humanoid robots: models, customers, funding": three or more bare topics.

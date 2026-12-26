@@ -38,8 +38,8 @@ export interface DigestArticle {
   // Transient flag set in the server component when this article is new
   // since the previous publish. Not persisted to KV.
   isNew?: boolean;
-  // Set by the lead check (lib/lead-check.ts) when a recently dated article
-  // repeats older news: the earliest report found. Never leads, never NEW.
+  // Set by the old-news check (lib/lead-check.ts) when a recently dated article
+  // repeats older news: the earliest report found. Dropped before publishing.
   firstReportedAt?: string;
 }
 
@@ -265,7 +265,7 @@ export interface LeadExclusion {
 }
 
 const tokens = (text: string): string[] =>
-  text.toLowerCase().replace(/(\d)-(?=\d)/g, "$1").split(/[^a-z0-9]+/).filter(Boolean);
+  text.normalize("NFKC").toLowerCase().replace(/(\d)-(?=\d)/g, "$1").split(/[^a-z0-9]+/).filter(Boolean);
 
 const AMOUNT_RE = /(?:\$|\bUSD)\s?(\d+(?:\.\d+)?)\s?(trillion|billion|million|tn|bn|mn|t|b|m)\b/gi;
 const AMOUNT_SCALE: Record<string, number> = { t: 1e6, tn: 1e6, trillion: 1e6, b: 1e3, bn: 1e3, billion: 1e3, m: 1, mn: 1, million: 1 };
