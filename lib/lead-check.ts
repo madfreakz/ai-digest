@@ -8,6 +8,7 @@ import { COMPANIES } from "./companies";
 import { normalizeUrl } from "./exa";
 import { trustedSourcesOn } from "./source-policy";
 import { getEffectivePriority } from "./sources";
+import { FILLER } from "./story-words";
 import { dollarAmounts, fallbackLead, leadCandidates, type DigestArticle, type LeadExclusion } from "./summarize";
 
 export interface CoverageItem {
@@ -31,11 +32,6 @@ const MIN_OLD_REPORTS = 2;
 const HEADLINE_OVERLAP = 0.5;
 const TRUSTED_MAX_PRIORITY = 2.5; // sources.ts tiers 0-2, paywalled included
 const UNTRUSTED_PENALTY = 2; // impact points
-
-const FILLER = new Set([
-  "a", "an", "and", "are", "as", "at", "by", "for", "from", "in", "into", "is", "it", "its", "just", "new", "of", "on",
-  "or", "over", "says", "that", "the", "to", "up", "with",
-]);
 
 const hostOf = (url: string): string => {
   try {

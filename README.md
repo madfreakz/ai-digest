@@ -142,7 +142,8 @@ lib/filters.ts             deterministic noise/industry filter & So What linter
 lib/summarize.ts           triage, scoring, dedup, synthesis, resilience
 lib/llm.ts                 3-slot OpenRouter client (triage / scoring / synthesis)
 lib/lead-check.ts          lead verification: old-news reposts, trusted coverage
-lib/new-stories.ts         NEW marking against the previous edition
+lib/new-stories.ts         NEW marking: same-event matching against the previous edition
+lib/story-words.ts         headline word normalization for that matching
 lib/beat-digests.ts        KV orchestration, retrieval switch, lead memory, archive
 lib/weekly.ts              Sunday weekly synthesis & Outlook-safe email builder
 lib/alerts.ts              rate-limited Resend ops alerts
