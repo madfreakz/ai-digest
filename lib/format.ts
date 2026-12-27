@@ -60,7 +60,8 @@ function isSiteName(segment: string, source: string): boolean {
 // Drops the site's own name from either end of a headline, plus a section label
 // after it ("GMT EIGHT - Latest - ..."), and a name repeated as "X: X does Y".
 function stripSiteName(title: string, source: string): string {
-  let t = title.replace(/^(.{3,40}): (?=\1\b)/, "");
+  // "Headline｜News｜YuJun Robotics": a full-width pipe always starts site labels.
+  let t = title.replace(/\s*｜.*$/, "").replace(/^(.{3,40}): (?=\1\b)/, "");
   const lead = t.match(/^(.{2,40}?)\s+[-–—|·]\s+(.+)$/);
   if (lead && isSiteName(lead[1], source)) t = lead[2].replace(/^(?:latest|news|blog|press)\s+[-–—|·]\s+/i, "");
   const trail = t.match(/^(.+)\s+[-–—|·]\s+(.{2,40})$/);

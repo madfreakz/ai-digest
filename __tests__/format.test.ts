@@ -83,6 +83,12 @@ describe("displayTitle with the source's domain", () => {
   ];
   for (const [title, source, want] of cases) test(want.slice(0, 50), () => assert.equal(displayTitle(title, source), want));
 
+  test("drops everything after a full-width pipe", () => {
+    assert.equal(
+      displayTitle("AI2 Robotics to supply 1,000 humanoids to HKC under 3-year deal｜News｜YuJun Robotics", "yujunsk.com"),
+      "AI2 Robotics to supply 1,000 humanoids to HKC under 3-year deal",
+    );
+  });
   test("keeps a segment that is not the site's name", () => {
     const t = "Boston Dynamics – Hyundai deal closes with full ownership";
     assert.equal(displayTitle(t, "akm.ru"), t);
