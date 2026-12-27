@@ -4,6 +4,9 @@ import { isSameStoryAsLead, type DigestArticle } from "./summarize";
 
 const MIN_SHARED_WORDS = 2; // besides the company and the quantity
 
+const isRaise = (title: string) => /\b(rais(?:es?|ed|ing)|funding|series [a-k]|valuation)\b/i.test(title);
+const isRevenueOnly = (title: string) => /\b(ARR|revenue)\b/i.test(title) && !isRaise(title);
+
 // The company check and quantity rule in one direction. Only `a`'s first
 // company tag is matched: Nvidia is tagged on many unrelated deals, and two of
 // them can be the same size.
@@ -26,9 +29,12 @@ function repeats(a: DigestArticle, b: DigestArticle): boolean {
 /**
  * The same event from two outlets: same company, and either a dollar figure or
  * story ID match (isSameStoryAsLead), or a shared count or size ("1,000
- * robots", "4B") plus two more headline words.
+ * robots", "4B") plus two more headline words. A revenue milestone is never
+ * the same event as a funding round.
  */
 export function sameEvent(a: DigestArticle, b: DigestArticle): boolean {
+  // LiteLLM's $24.7M raise and its $25M in revenue, a day apart.
+  if ((isRevenueOnly(a.title) && isRaise(b.title)) || (isRaise(a.title) && isRevenueOnly(b.title))) return false;
   return repeats(a, b) || repeats(b, a);
 }
 

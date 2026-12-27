@@ -59,6 +59,17 @@ describe("sameEvent: the repeats marked NEW on 2026-12-25", () => {
     const other = mk({ storyId: "cosmos", companyTags: ["NVIDIA"], title: "Nvidia releases Cosmos Nano 4B for robot policies" });
     assert.equal(isNew(other, dory24), true);
   });
+  test("a revenue milestone is not the funding round of the same size", () => {
+    const raise = mk({ storyId: "litellm-raise", companyTags: ["LiteLLM"], title: "LiteLLM raises $24.7M to help companies control AI access and spending" });
+    const arr = mk({ storyId: "litellm-arr", title: "LiteLLM passes $25M ARR as the on-prem switchboard for enterprise AI | Dealroom News" });
+    assert.equal(isNew(arr, raise), true);
+    assert.equal(isNew(raise, arr), true);
+  });
+  test("the same round is one event when a headline also mentions revenue", () => {
+    const raise = mk({ storyId: "baseten-3b", companyTags: ["Baseten"], title: "Inference startup Baseten raises $3B at $30B valuation" });
+    const both = mk({ storyId: "baseten-arr", title: "Baseten Grew ARR 3x Since Its Series F, Raising $3B Series G at $30B Valuation" });
+    assert.equal(isNew(both, raise), false);
+  });
   test("a shared year is not evidence", () => {
     const a = mk({ storyId: "a1", companyTags: ["Figure AI"], title: "Figure AI plans humanoid factory expansion for 2027" });
     const b = mk({ storyId: "b1", companyTags: ["Figure AI"], title: "Figure AI humanoid factory hiring freeze through 2027" });
